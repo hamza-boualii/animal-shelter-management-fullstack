@@ -388,6 +388,8 @@ public class Router {
     // ---------------------------------------------------------
     private Reponse routesAssistant(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
+        verifierPersonnel(exchange);
+
         if (segments.length == 3 && "status".equals(segments[2]) && "GET".equals(methode)) {
             return new Reponse(200, gson.toJson(assistantController.statut()));
         }
