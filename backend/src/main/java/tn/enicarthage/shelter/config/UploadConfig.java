@@ -11,6 +11,7 @@ public final class UploadConfig {
     private static final String ENV_VAR_NAME = "SHELTER_UPLOAD_DIR";
     private static final String DEFAULT_SUBFOLDER = "uploads";
     private static final String ANIMALS_SUBFOLDER = "animals";
+    private static final String DOCUMENTS_SUBFOLDER = "documents";
 
     private UploadConfig() {
     }
@@ -33,6 +34,11 @@ public final class UploadConfig {
     public static Path getAnimalsUploadDir() {
         Path animalsDir = getUploadDir().resolve(ANIMALS_SUBFOLDER).normalize();
         return prepareDir(animalsDir);
+    }
+
+    public static Path getDocumentsUploadDir() {
+        Path documentsDir = getUploadDir().resolve(DOCUMENTS_SUBFOLDER).normalize();
+        return prepareDir(documentsDir);
     }
 
     private static Path prepareDir(Path dir) {

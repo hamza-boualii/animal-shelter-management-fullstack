@@ -15,6 +15,23 @@ async function requete(path, options = {}) {
     headersFinaux['Content-Type'] = 'application/json'
   }
 
+  try {
+    const raw = localStorage.getItem('rafiq_session')
+    if (raw) {
+      const user = JSON.parse(raw)
+      if (user?.role === 'PERSONNEL' && user?.id) {
+        if (!headersFinaux['X-Personnel-Id']) {
+          headersFinaux['X-Personnel-Id'] = String(user.id)
+        }
+        if (!headersFinaux['X-User-Role']) {
+          headersFinaux['X-User-Role'] = 'PERSONNEL'
+        }
+      }
+    }
+  } catch {
+    // Ignorer si localStorage n'est pas accessible
+  }
+
   const reponse = await fetch(`${API_URL}${path}`, {
     ...reste,
     headers: headersFinaux,

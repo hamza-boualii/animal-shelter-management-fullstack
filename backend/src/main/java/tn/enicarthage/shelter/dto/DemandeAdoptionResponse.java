@@ -2,6 +2,7 @@ package tn.enicarthage.shelter.dto;
 
 import java.time.LocalDate;
 
+import tn.enicarthage.shelter.model.Adoptant;
 import tn.enicarthage.shelter.model.DemandeAdoption;
 import tn.enicarthage.shelter.model.StatutDemande;
 
@@ -10,6 +11,10 @@ public class DemandeAdoptionResponse {
     private int id;
     private int animalId;
     private int adoptantId;
+    private String nomAdoptant;
+    private String prenomAdoptant;
+    private String emailAdoptant;
+    private String telephoneAdoptant;
     private LocalDate dateDemande;
     private StatutDemande statut;
     private String motif;
@@ -26,6 +31,16 @@ public class DemandeAdoptionResponse {
         response.setStatut(demande.getStatut());
         response.setMotif(demande.getMotif());
         return response;
+    }
+
+    public void enrichirAvec(Adoptant adoptant) {
+        if (adoptant == null) {
+            return;
+        }
+        this.nomAdoptant = adoptant.getNom();
+        this.prenomAdoptant = adoptant.getPrenom();
+        this.emailAdoptant = adoptant.getEmail();
+        this.telephoneAdoptant = adoptant.getTelephone();
     }
 
     public int getId() {
@@ -50,6 +65,38 @@ public class DemandeAdoptionResponse {
 
     public void setAdoptantId(int adoptantId) {
         this.adoptantId = adoptantId;
+    }
+
+    public String getNomAdoptant() {
+        return nomAdoptant;
+    }
+
+    public void setNomAdoptant(String nomAdoptant) {
+        this.nomAdoptant = nomAdoptant;
+    }
+
+    public String getPrenomAdoptant() {
+        return prenomAdoptant;
+    }
+
+    public void setPrenomAdoptant(String prenomAdoptant) {
+        this.prenomAdoptant = prenomAdoptant;
+    }
+
+    public String getEmailAdoptant() {
+        return emailAdoptant;
+    }
+
+    public void setEmailAdoptant(String emailAdoptant) {
+        this.emailAdoptant = emailAdoptant;
+    }
+
+    public String getTelephoneAdoptant() {
+        return telephoneAdoptant;
+    }
+
+    public void setTelephoneAdoptant(String telephoneAdoptant) {
+        this.telephoneAdoptant = telephoneAdoptant;
     }
 
     public LocalDate getDateDemande() {

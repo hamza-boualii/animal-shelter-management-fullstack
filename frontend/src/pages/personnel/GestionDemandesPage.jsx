@@ -1,306 +1,515 @@
-import { useState, useEffect, useRef } from 'react'
-import { animate, stagger } from 'animejs'
+import { useState, useMemo } from 'react'
 import { useDemandes } from '../../hooks/useDemandes'
 import { useAnimaux } from '../../hooks/useAnimaux'
-import { STATUTS_DEMANDE } from '../../utils/constantes'
 import { formaterDate } from '../../utils/dates'
-import Chargement from '../../components/ui/Chargement'
+import { ESPECES } from '../../utils/constantes'
 import Notification from '../../components/ui/Notification'
+import RafiqLogoIcon from '../../components/ui/RafiqLogoIcon'
+
+function formaterEspece(espece) {
+  if (!espece) return 'Espèce'
+  const cle = String(espece).trim().toUpperCase()
+  if (ESPECES[cle]?.label) return ESPECES[cle].label
+  return espece.charAt(0).toUpperCase() + espece.slice(1).toLowerCase()
+}
+
+function getStatusBadge(status) {
+  if (status === 'EN_ATTENTE') {
+    return (
+      <span className="bg-[#FFF5EF] text-[#C65335] border border-[#EADCD4] text-xs px-2.5 py-1 rounded-full font-medium shrink-0">
+        En attente
+      </span>
+    )
+  }
+  if (status === 'ACCEPTEE') {
+    return (
+      <span className="bg-[#FBE9E1] text-[#C65335] border border-[#F5D7CC] text-xs px-2.5 py-1 rounded-full font-medium shrink-0">
+        Acceptée
+      </span>
+    )
+  }
+  return (
+    <span className="bg-[#F3EDE8] text-[#756458] border border-[#E6DED6] text-xs px-2.5 py-1 rounded-full font-medium shrink-0">
+      Refusée
+    </span>
+  )
+}
 
 export default function GestionDemandesPage() {
-  const { demandes, chargement, erreur, modifierStatut } = useDemandes()
+  const { demandes, chargement, modifierStatut } = useDemandes()
   const { tousLesAnimaux } = useAnimaux()
 
-  const [filtreStatut, setFiltreStatut] = useState('TOUS')
   const [notification, setNotification] = useState(null)
-  const cardsContainerRef = useRef(null)
+  const [actionEnCours, setActionEnCours] = useState(null)
+  const [demandeSelectionneeId, setDemandeSelectionneeId] = useState(null)
 
-  const demandesFiltrees = demandes.filter((d) => {
-    if (filtreStatut !== 'TOUS' && d.statut !== filtreStatut) {
-      return false
+  // Statistiques
+  const stats = useMemo(() => {
+    const enAttente = demandes.filter((d) => d.statut === 'EN_ATTENTE').length
+    const traitees = demandes.filter((d) => d.statut !== 'EN_ATTENTE').length
+    const acceptees = demandes.filter((d) => d.statut === 'ACCEPTEE').length
+    return { enAttente, traitees, acceptees }
+  }, [demandes])
+
+  const demandesEnAttente = useMemo(
+    () => demandes.filter((d) => d.statut === 'EN_ATTENTE'),
+    [demandes]
+  )
+
+  const demandesTraitees = useMemo(
+    () => demandes.filter((d) => d.statut !== 'EN_ATTENTE'),
+    [demandes]
+  )
+
+  // Demande actuellement sélectionnée pour le panneau de détail (droite)
+  const demandeSelectionnee = useMemo(() => {
+    if (demandeSelectionneeId) {
+      const trouvée = demandes.find((d) => d.id === demandeSelectionneeId)
+      if (trouvée) return trouvée
     }
-    return true
-  })
+    if (demandesEnAttente.length > 0) return demandesEnAttente[0]
+    if (demandesTraitees.length > 0) return demandesTraitees[0]
+    return null
+  }, [demandeSelectionneeId, demandes, demandesEnAttente, demandesTraitees])
 
-  const enAttenteCount = demandes.filter((d) => d.statut === 'EN_ATTENTE').length
-  const accepteesCount = demandes.filter((d) => d.statut === 'ACCEPTEE').length
-  const refuseesCount = demandes.filter((d) => d.statut === 'REFUSEE').length
-
-  useEffect(() => {
-    if (chargement) return
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReducedMotion) return
-
-    try {
-      const cards = cardsContainerRef.current ? Array.from(cardsContainerRef.current.children) : []
-      if (cards.length > 0) {
-        animate(cards, {
-          opacity: [0, 1],
-          translateY: [14, 0],
-          duration: 350,
-          ease: 'outCubic',
-          delay: stagger(50),
-        })
-      }
-    } catch {
-      // Fallback
-    }
-  }, [chargement, filtreStatut])
-
-  const gererChangementStatut = async (id, nouveauStatut) => {
+  const changerStatut = async (id, nouveauStatut) => {
+    setActionEnCours(id)
     try {
       await modifierStatut(id, nouveauStatut)
+      const label =
+        nouveauStatut === 'ACCEPTEE'
+          ? 'acceptée'
+          : nouveauStatut === 'REFUSEE'
+            ? 'refusée'
+            : 'remise en attente'
       setNotification({
         type: 'succes',
-        texte: `La demande #${id} a été mise à jour : "${STATUTS_DEMANDE[nouveauStatut]?.label}".`,
+        texte: `La demande #${id} a été ${label}.`,
       })
     } catch (err) {
       setNotification({
         type: 'erreur',
-        texte: err.message || 'Impossible de mettre à jour la demande.',
+        texte: err.message || 'Erreur lors du changement de statut.',
       })
+    } finally {
+      setActionEnCours(null)
     }
   }
 
+  // Trouver l'animal associé à la demande
+  const trouverAnimal = (animalId) => {
+    return tousLesAnimaux.find((a) => a.id === animalId) || null
+  }
+
+  // Données de l'animal et de l'adoptant pour la demande sélectionnée
+  const animalSelectionne = demandeSelectionnee
+    ? trouverAnimal(demandeSelectionnee.animalId)
+    : null
+
+  const nomAdoptantSelectionne = demandeSelectionnee
+    ? demandeSelectionnee.nomAdoptant || demandeSelectionnee.prenomAdoptant
+      ? `${demandeSelectionnee.prenomAdoptant || ''} ${demandeSelectionnee.nomAdoptant || ''}`.trim()
+      : `Candidat #${demandeSelectionnee.adoptantId}`
+    : ''
+
+  const imageAnimalSelectionne =
+    animalSelectionne?.photoUrl ||
+    'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=400&q=80'
+
+  const especeEtRaceSelectionne = animalSelectionne
+    ? `${formaterEspece(animalSelectionne.espece)} • ${animalSelectionne.race || 'Mixte'}`
+    : 'Animal'
+
   return (
-    <div className="space-y-8">
-      {/* EN-TÊTE OPÉRATIONNEL & SYNTHÈSE DES DEMANDES */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-brand-dark tracking-tight">
-              Demandes d'Adoption
+    <main className="flex-1 flex flex-col pt-24 px-6 md:px-10 pb-16 max-w-7xl mx-auto w-full">
+      <div className="w-full flex flex-col">
+        {notification && (
+          <div className="mb-6">
+            <Notification
+              type={notification.type}
+              message={notification.texte}
+              onFermer={() => setNotification(null)}
+            />
+          </div>
+        )}
+
+        {/* Title & Header Area */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
+              Gestion des demandes d'adoption
             </h1>
-            <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-brand-burnt/15 text-brand-burnt border border-brand-burnt/25 shadow-sm">
-              {demandes.length} dossiers au total ({enAttenteCount} en attente)
+            <p className="text-[15px] text-[#8D7B74] leading-relaxed">
+              Consultez les demandes d’adoption, examinez les motivations des adoptants et gérez les décisions du refuge.
+            </p>
+          </div>
+        </div>
+
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8 w-full">
+          {/* DEMANDES EN ATTENTE */}
+          <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
+            <div className="flex flex-col">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
+                DEMANDES EN ATTENTE
+              </span>
+              <span className="text-[30px] font-bold leading-none mt-2 text-[#342E2B]">
+                {stats.enAttente}
+              </span>
+              <p className="text-[12px] text-[#8D7B74] mt-1.5">
+                Demandes nécessitant une décision
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-[#FBF5F2] border border-[#F1E6E1] flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-[22px] text-[#C65335]">
+                hourglass_empty
+              </span>
+            </div>
+          </div>
+
+          {/* DEMANDES TRAITÉES */}
+          <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
+            <div className="flex flex-col">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
+                DEMANDES TRAITÉES
+              </span>
+              <span className="text-[30px] font-bold leading-none mt-2 text-[#342E2B]">
+                {stats.traitees}
+              </span>
+              <p className="text-[12px] text-[#8D7B74] mt-1.5">
+                Demandes acceptées ou refusées
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-[#FBF5F2] border border-[#F1E6E1] flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-[22px] text-[#C65335]">
+                assignment_turned_in
+              </span>
+            </div>
+          </div>
+
+          {/* ADOPTIONS ACCEPTÉES */}
+          <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
+            <div className="flex flex-col">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
+                ADOPTIONS ACCEPTÉES
+              </span>
+              <span className="text-[30px] font-bold leading-none mt-2 text-[#342E2B]">
+                {stats.acceptees}
+              </span>
+              <p className="text-[12px] text-[#8D7B74] mt-1.5">
+                Candidatures validées
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-[#FBF5F2] border border-[#F1E6E1] flex items-center justify-center flex-shrink-0 ml-3 text-[#C65335]">
+              <RafiqLogoIcon className="w-[22px] h-[22px] fill-current" />
+            </div>
+          </div>
+        </div>
+
+        {chargement ? (
+          <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
+            <span className="material-symbols-outlined text-[32px] animate-spin text-[#C65335]">
+              progress_activity
+            </span>
+            <span className="text-sm font-medium text-[#8D7B74]">
+              Chargement des dossiers d'adoption...
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-brand-dark/70 flex items-center gap-2">
-            <svg className="w-4 h-4 text-brand-burnt shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            <span>Mise à jour en temps réel des dossiers et entretiens de pré-visite</span>
-          </p>
-        </div>
+        ) : (
+          /* MASTER-DETAIL 2-COLUMN VIEW */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
+            {/* Left Column: Master List (lg:col-span-5) */}
+            <div className="lg:col-span-5 flex flex-col gap-6">
+              {/* Section 1: Demandes en attente */}
+              <section>
+                <h2 className="text-lg font-semibold text-[#342E2B] mb-3">
+                  Demandes en attente
+                </h2>
 
-        {/* Badges de synthèse rapide */}
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-          <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-brand-burnt/15 text-brand-dark text-xs font-bold shadow-sm">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E87945] animate-pulse"></span>
-            <span>En attente : <strong className="text-brand-burnt">{enAttenteCount}</strong></span>
-          </div>
-          <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-brand-burnt/15 text-brand-dark text-xs font-bold shadow-sm">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-            <span>Acceptées : <strong className="text-emerald-700">{accepteesCount}</strong></span>
-          </div>
-          <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-brand-burnt/15 text-brand-dark text-xs font-bold shadow-sm">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-            <span>Refusées : <strong className="text-rose-700">{refuseesCount}</strong></span>
-          </div>
-        </div>
-      </section>
-
-      {/* BARRE DE FILTRES */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        <button
-          type="button"
-          onClick={() => setFiltreStatut('TOUS')}
-          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
-            filtreStatut === 'TOUS'
-              ? 'bg-brand-burnt text-white shadow-[0_4px_12px_rgba(198,83,53,0.3)]'
-              : 'bg-white text-brand-dark hover:bg-brand-cream/60 border border-brand-burnt/15'
-          }`}
-        >
-          Toutes ({demandes.length})
-        </button>
-        {Object.entries(STATUTS_DEMANDE).map(([code, info]) => {
-          const count = demandes.filter((d) => d.statut === code).length
-          const estActif = filtreStatut === code
-          return (
-            <button
-              key={code}
-              type="button"
-              onClick={() => setFiltreStatut(code)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
-                estActif
-                  ? 'bg-brand-burnt text-white shadow-[0_4px_12px_rgba(198,83,53,0.3)]'
-                  : 'bg-white text-brand-dark hover:bg-brand-cream/60 border border-brand-burnt/15'
-              }`}
-            >
-              {info.label} ({count})
-            </button>
-          )
-        })}
-      </div>
-
-      {notification && (
-        <Notification
-          type={notification.type}
-          message={notification.texte}
-          onFermer={() => setNotification(null)}
-        />
-      )}
-
-      {erreur && <Notification type="erreur" message={erreur} />}
-
-      {/* NOTE DE PROTOCOLE DU REFUGE */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-[#FFF5EF] border border-[#E87945]/30 text-xs sm:text-sm text-brand-dark flex items-start gap-3.5 shadow-sm">
-        <div className="w-8 h-8 rounded-xl bg-brand-burnt/10 text-brand-burnt flex items-center justify-center shrink-0 font-bold">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <div className="leading-relaxed">
-          <strong className="text-brand-burnt">Protocole d'accueil en sanctuaire : </strong>
-          Dès validation d'un dossier, un soignant prend contact avec la famille candidate pour planifier le premier temps d'échange dans les jardins sensoriels du refuge, respectant le rythme de l'animal.
-        </div>
-      </div>
-
-      {/* PILE DE CARTES DES DEMANDES (Stitch Design Reference) */}
-      {chargement ? (
-        <Chargement message="Chargement des demandes..." />
-      ) : demandesFiltrees.length === 0 ? (
-        <div className="bg-white p-12 rounded-3xl border border-brand-burnt/15 text-center text-xs sm:text-sm text-brand-taupe space-y-2">
-          <p className="font-semibold">Aucun dossier ne correspond à ce filtre.</p>
-        </div>
-      ) : (
-        <main ref={cardsContainerRef} className="flex flex-col gap-6">
-          {demandesFiltrees.map((demande) => {
-            const animal = tousLesAnimaux.find((a) => a.id === demande.animalId)
-            const estAttente = demande.statut === 'EN_ATTENTE'
-            const estAcceptee = demande.statut === 'ACCEPTEE'
-            const estRefusee = demande.statut === 'REFUSEE'
-
-            // Bordure latérale & couleur de statut
-            const bordureCouleur = estAttente
-              ? 'bg-[#E87945]'
-              : estAcceptee
-              ? 'bg-[#2E6F40]'
-              : 'bg-[#C65335]'
-
-            return (
-              <article
-                key={demande.id}
-                className="relative overflow-hidden bg-white rounded-3xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(52,46,43,0.06)] border border-brand-burnt/15 flex flex-col gap-6 transition-all hover:shadow-[0_16px_36px_rgba(52,46,43,0.1)]"
-              >
-                {/* Barre indicatrice latérale de statut */}
-                <div className={`absolute left-0 top-0 bottom-0 w-2 ${bordureCouleur}`}></div>
-
-                {/* En-tête de la carte */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pl-2">
-                  <div className="flex items-start gap-4">
-                    <span className="shrink-0 w-12 h-12 rounded-2xl bg-brand-surface border border-brand-burnt/20 text-brand-burnt flex items-center justify-center text-base font-extrabold shadow-sm">
-                      #{demande.id}
-                    </span>
-                    <div className="flex flex-col">
-                      <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark tracking-tight">
-                        Candidature pour {animal?.nom || `Animal #${demande.animalId}`}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-brand-dark/70 mt-0.5">
-                        Reçue le {formaterDate(demande.dateDemande)} • Adoptant référencé #{demande.adoptantId}
-                        {animal?.race && ` • ${animal.espece} (${animal.race})`}
-                      </p>
+                {demandesEnAttente.length === 0 ? (
+                  <div className="border border-dashed border-[#dec0b8] rounded-2xl p-6 text-center bg-white/70 shadow-sm">
+                    <div className="w-10 h-10 mx-auto rounded-full bg-[#f7ece7] flex items-center justify-center mb-2 text-[#c65335]">
+                      <span className="material-symbols-outlined text-[20px]">inbox</span>
                     </div>
+                    <h3 className="text-sm font-semibold text-[#2b2118]">
+                      Aucune demande en attente
+                    </h3>
+                    <p className="text-xs text-[#786b62] mt-0.5 max-w-xs mx-auto">
+                      Toutes les demandes d'adoption ont été traitées.
+                    </p>
                   </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {demandesEnAttente.map((demande) => {
+                      const animal = trouverAnimal(demande.animalId)
+                      const isSelected = demandeSelectionnee?.id === demande.id
+                      const nomAdoptant =
+                        demande.nomAdoptant || demande.prenomAdoptant
+                          ? `${demande.prenomAdoptant || ''} ${demande.nomAdoptant || ''}`.trim()
+                          : `Candidat #${demande.adoptantId}`
 
-                  {/* Badge de statut */}
-                  <div className="self-start sm:self-auto shrink-0">
-                    {estAttente && (
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFF5EF] text-[#E87945] border border-[#E87945]/30 text-xs font-bold shadow-sm">
-                        <svg className="w-3.5 h-3.5 text-[#E87945] animate-pulse" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <circle cx="12" cy="12" r="9"></circle>
-                          <path d="M12 7v5l3 2"></path>
-                        </svg>
-                        <span>En attente</span>
+                      const imageAnimal =
+                        animal?.photoUrl ||
+                        'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=400&q=80'
+
+                      const especeEtRace = animal
+                        ? `${formaterEspece(animal.espece)} • ${animal.race || 'Mixte'}`
+                        : 'Animal'
+
+                      const activeClass = isSelected
+                        ? 'border-2 border-[#C65335] bg-[#FFF8F5] shadow-sm'
+                        : 'bg-white border border-[#F0E6E0] shadow-sm hover:border-[#C65335]/40'
+
+                      return (
+                        <article
+                          key={demande.id}
+                          onClick={() => setDemandeSelectionneeId(demande.id)}
+                          className={`p-4 rounded-2xl ${activeClass} flex items-center justify-between cursor-pointer transition-all`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 pr-2">
+                            <img
+                              src={imageAnimal}
+                              alt={animal?.nom || 'Animal'}
+                              className="w-12 h-12 rounded-full object-cover shrink-0 border border-[#eee4dd]"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-[#342E2B] text-base leading-tight">
+                                  {animal?.nom || `Animal #${demande.animalId}`}
+                                </span>
+                                <span className="text-xs bg-[#FBF5F2] text-[#8D7B74] px-2 py-0.5 rounded-full inline-block font-medium">
+                                  {especeEtRace}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#57423C] mt-1 truncate">
+                                {nomAdoptant}{' '}
+                                <span className="text-[#8D7B74] font-normal">
+                                  • {formaterDate(demande.dateDemande)}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          {getStatusBadge(demande.statut)}
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Section 2: Historique des demandes traitées */}
+              <section>
+                <h2 className="text-lg font-semibold text-[#342E2B] mt-6 mb-3">
+                  Historique des demandes traitées
+                </h2>
+
+                {demandesTraitees.length === 0 ? (
+                  <div className="border border-dashed border-[#dec0b8] rounded-2xl p-6 text-center bg-white/70 shadow-sm">
+                    <div className="w-10 h-10 mx-auto rounded-full bg-[#f7ece7] flex items-center justify-center mb-2 text-[#8b716b]">
+                      <span className="material-symbols-outlined text-[20px]">assignment</span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#2b2118]">
+                      Aucune demande traitée pour le moment
+                    </h3>
+                    <p className="text-xs text-[#786b62] mt-0.5 max-w-xs mx-auto">
+                      Les demandes acceptées ou refusées apparaîtront ici.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {demandesTraitees.map((demande) => {
+                      const animal = trouverAnimal(demande.animalId)
+                      const isSelected = demandeSelectionnee?.id === demande.id
+                      const nomAdoptant =
+                        demande.nomAdoptant || demande.prenomAdoptant
+                          ? `${demande.prenomAdoptant || ''} ${demande.nomAdoptant || ''}`.trim()
+                          : `Candidat #${demande.adoptantId}`
+
+                      const imageAnimal =
+                        animal?.photoUrl ||
+                        'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=400&q=80'
+
+                      const especeEtRace = animal
+                        ? `${formaterEspece(animal.espece)} • ${animal.race || 'Mixte'}`
+                        : 'Animal'
+
+                      const activeClass = isSelected
+                        ? 'border-2 border-[#C65335] bg-[#FFF8F5] shadow-sm'
+                        : 'bg-white border border-[#F0E6E0] shadow-sm hover:border-[#C65335]/40'
+
+                      return (
+                        <article
+                          key={demande.id}
+                          onClick={() => setDemandeSelectionneeId(demande.id)}
+                          className={`p-4 rounded-2xl ${activeClass} flex items-center justify-between cursor-pointer transition-all`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 pr-2">
+                            <img
+                              src={imageAnimal}
+                              alt={animal?.nom || 'Animal'}
+                              className="w-12 h-12 rounded-full object-cover shrink-0 border border-[#eee4dd]"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-[#342E2B] text-base leading-tight">
+                                  {animal?.nom || `Animal #${demande.animalId}`}
+                                </span>
+                                <span className="text-xs bg-[#FBF5F2] text-[#8D7B74] px-2 py-0.5 rounded-full inline-block font-medium">
+                                  {especeEtRace}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#57423C] mt-1 truncate">
+                                {nomAdoptant}{' '}
+                                <span className="text-[#8D7B74] font-normal">
+                                  • {formaterDate(demande.dateDemande)}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          {getStatusBadge(demande.statut)}
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Column: Detail Panel (lg:col-span-7) */}
+            <div className="lg:col-span-7 sticky top-24">
+              <div className="bg-white rounded-2xl border border-[#F0E6E0] p-6 shadow-[0_1px_4px_rgba(52,46,43,0.04)] flex flex-col">
+                {demandeSelectionnee ? (
+                  <>
+                    {/* Header with selected animal */}
+                    <div className="flex items-center gap-4">
+                      <img
+                        src={imageAnimalSelectionne}
+                        alt={animalSelectionne?.nom || 'Animal'}
+                        className="w-16 h-16 rounded-2xl object-cover border border-[#F0E6E0] shrink-0 shadow-xs"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-2xl font-bold text-[#342E2B] leading-tight">
+                          {animalSelectionne?.nom || `Animal #${demandeSelectionnee.animalId}`}
+                        </h3>
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                          <span className="text-xs bg-[#FBF5F2] text-[#8D7B74] px-2.5 py-0.5 rounded-full font-medium border border-[#F1E6E1]">
+                            {especeEtRaceSelectionne}
+                          </span>
+                          {getStatusBadge(demandeSelectionnee.statut)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Separator */}
+                    <div className="border-b border-[#F0E6E0] my-5" />
+
+                    {/* Adopter profile info */}
+                    <div className="mb-5">
+                      <span className="block text-xs uppercase font-semibold text-[#8D7B74] tracking-wider mb-3">
+                        Informations de l'adoptant
                       </span>
-                    )}
-                    {estAcceptee && (
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold shadow-sm">
-                        <svg className="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round"></path>
-                        </svg>
-                        <span>Acceptée</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-[#FFFDFB] border border-[#F0E6E0] rounded-xl p-4">
+                        <div>
+                          <span className="text-[11px] uppercase tracking-wider text-[#8D7B74] block">
+                            Nom complet
+                          </span>
+                          <span className="text-sm font-semibold text-[#342E2B] mt-0.5 flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-[17px] text-[#8D7B74]">
+                              person
+                            </span>
+                            {nomAdoptantSelectionne}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] uppercase tracking-wider text-[#8D7B74] block">
+                            Date de dépôt
+                          </span>
+                          <span className="text-sm font-medium text-[#57423C] mt-0.5 flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-[17px] text-[#8D7B74]">
+                              calendar_today
+                            </span>
+                            {formaterDate(demandeSelectionnee.dateDemande)}
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-[#F0E6E0]/60">
+                          <span className="text-[11px] uppercase tracking-wider text-[#8D7B74] block">
+                            Adresse e-mail
+                          </span>
+                          <span className="text-sm font-medium text-[#57423C] mt-0.5 flex items-center gap-1.5 truncate">
+                            <span className="material-symbols-outlined text-[17px] text-[#8D7B74]">
+                              mail
+                            </span>
+                            {demandeSelectionnee.emailAdoptant || 'Non renseignée'}
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-[#F0E6E0]/60">
+                          <span className="text-[11px] uppercase tracking-wider text-[#8D7B74] block">
+                            Numéro de téléphone
+                          </span>
+                          <span className="text-sm font-medium text-[#57423C] mt-0.5 flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-[17px] text-[#8D7B74]">
+                              call
+                            </span>
+                            {demandeSelectionnee.telephoneAdoptant || 'Non renseigné'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Motivation quote box */}
+                    <div className="mb-5">
+                      <span className="block text-xs uppercase font-semibold text-[#8D7B74] tracking-wider mb-2">
+                        Motif &amp; Cadre de vie déclaré
                       </span>
+                      <div className="bg-[#FFF8F5] border border-[#F0E6E0] rounded-xl p-4 text-[#57423C] text-sm italic leading-relaxed">
+                        « {demandeSelectionnee.motif || 'Aucun message de motivation précisé.'} »
+                      </div>
+                    </div>
+
+                    {/* Action buttons */}
+                    {demandeSelectionnee.statut === 'EN_ATTENTE' ? (
+                      <div className="pt-5 border-t border-[#F0E6E0] flex items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={actionEnCours === demandeSelectionnee.id}
+                          onClick={() => changerStatut(demandeSelectionnee.id, 'ACCEPTEE')}
+                          className="bg-[#C65335] hover:bg-[#B44629] text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer text-sm disabled:opacity-50"
+                        >
+                          Accepter
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionEnCours === demandeSelectionnee.id}
+                          onClick={() => changerStatut(demandeSelectionnee.id, 'REFUSEE')}
+                          className="border border-[#EADCD4] text-[#57423C] hover:bg-[#F0E6E0]/50 font-medium px-5 py-2.5 rounded-xl transition-all cursor-pointer text-sm disabled:opacity-50"
+                        >
+                          Refuser
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="pt-5 border-t border-[#F0E6E0] flex items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={actionEnCours === demandeSelectionnee.id}
+                          onClick={() => changerStatut(demandeSelectionnee.id, 'EN_ATTENTE')}
+                          className="border border-[#EADCD4] text-[#57423C] hover:bg-[#F0E6E0]/50 font-medium px-5 py-2.5 rounded-xl transition-all inline-flex items-center gap-2 cursor-pointer text-sm disabled:opacity-50"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">undo</span>
+                          <span>Remettre en attente</span>
+                        </button>
+                      </div>
                     )}
-                    {estRefusee && (
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold shadow-sm">
-                        <svg className="w-3.5 h-3.5 text-rose-700" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"></path>
-                        </svg>
-                        <span>Refusée</span>
-                      </span>
-                    )}
+                  </>
+                ) : (
+                  <div className="py-12 text-center text-[#8D7B74]">
+                    <p>Sélectionnez une demande pour voir les détails.</p>
                   </div>
-                </div>
-
-                {/* Corps de citation : Motif & Cadre de vie */}
-                <div className="ml-2 bg-[#FFF8F5] rounded-2xl p-5 sm:p-6 border border-brand-stone/60 flex flex-col gap-2">
-                  <span className="text-[11px] font-bold text-brand-dark/70 uppercase tracking-wider">
-                    Motif &amp; Cadre de vie déclaré :
-                  </span>
-                  <p className="text-sm sm:text-base text-brand-dark italic leading-relaxed whitespace-pre-line">
-                    « {demande.motif || 'Aucun motif renseigné par le candidat.'} »
-                  </p>
-                </div>
-
-                {/* Pied d'actions soignants */}
-                <div className="ml-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-brand-stone/40">
-                  <div className="flex items-center gap-2 text-brand-dark/70 text-xs font-medium">
-                    <svg className="w-4 h-4 text-brand-burnt" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                    </svg>
-                    <span>Mise à jour du statut dans le système du refuge</span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 self-end sm:self-auto">
-                    {demande.statut !== 'EN_ATTENTE' && (
-                      <button
-                        type="button"
-                        onClick={() => gererChangementStatut(demande.id, 'EN_ATTENTE')}
-                        className="px-4 py-2 rounded-xl border border-brand-stone bg-white hover:bg-brand-surface text-brand-dark text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95 flex items-center gap-1.5"
-                      >
-                        <svg className="w-3.5 h-3.5 text-brand-taupe" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9" />
-                        </svg>
-                        <span>Remettre en attente</span>
-                      </button>
-                    )}
-
-                    {demande.statut !== 'REFUSEE' && (
-                      <button
-                        type="button"
-                        onClick={() => gererChangementStatut(demande.id, 'REFUSEE')}
-                        className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 text-xs font-bold shadow-sm transition-all cursor-pointer flex items-center gap-2 active:scale-95"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                        <span>Refuser</span>
-                      </button>
-                    )}
-
-                    {demande.statut !== 'ACCEPTEE' && (
-                      <button
-                        type="button"
-                        onClick={() => gererChangementStatut(demande.id, 'ACCEPTEE')}
-                        className="px-5 py-2.5 rounded-xl bg-brand-burnt hover:bg-brand-orange text-white text-xs font-bold shadow-[0_4px_16px_rgba(198,83,53,0.3)] transition-all cursor-pointer flex items-center gap-2 active:scale-95"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                          <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                        <span>Accepter la demande</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
-        </main>
-      )}
-    </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
   )
 }

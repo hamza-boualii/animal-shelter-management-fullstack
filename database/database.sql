@@ -68,6 +68,7 @@ CREATE TABLE dossier_medical (
     traitements_en_cours TEXT,
     description TEXT,
     photo_urls TEXT,
+    document_urls TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_dossier_animal

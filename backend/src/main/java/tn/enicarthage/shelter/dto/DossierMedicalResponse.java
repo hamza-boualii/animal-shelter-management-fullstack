@@ -7,12 +7,13 @@ public class DossierMedicalResponse {
     private int id;
     private int animalId;
     private int personnelId;
-    private boolean sterilise;
+    private Boolean sterilise;
     private String allergies;
     private String vaccinsRecus;
     private String traitementsEnCours;
     private String description;
     private String photoUrls;
+    private String documentUrls;
 
     public DossierMedicalResponse() {
     }
@@ -22,12 +23,13 @@ public class DossierMedicalResponse {
         response.setId(dossier.getId());
         response.setAnimalId(dossier.getAnimalId());
         response.setPersonnelId(dossier.getPersonnelId());
-        response.setSterilise(dossier.isSterilise());
+        response.setSterilise(dossier.getSterilise());
         response.setAllergies(dossier.getAllergies());
         response.setVaccinsRecus(dossier.getVaccinsRecus());
         response.setTraitementsEnCours(dossier.getTraitementsEnCours());
         response.setDescription(dossier.getDescription());
         response.setPhotoUrls(dossier.getPhotoUrls());
+        response.setDocumentUrls(dossier.getDocumentUrls());
         return response;
     }
 
@@ -55,11 +57,15 @@ public class DossierMedicalResponse {
         this.personnelId = personnelId;
     }
 
-    public boolean isSterilise() {
+    public Boolean getSterilise() {
         return sterilise;
     }
 
-    public void setSterilise(boolean sterilise) {
+    public Boolean isSterilise() {
+        return sterilise;
+    }
+
+    public void setSterilise(Boolean sterilise) {
         this.sterilise = sterilise;
     }
 
@@ -101,5 +107,13 @@ public class DossierMedicalResponse {
 
     public void setPhotoUrls(String photoUrls) {
         this.photoUrls = photoUrls;
+    }
+
+    public String getDocumentUrls() {
+        return documentUrls;
+    }
+
+    public void setDocumentUrls(String documentUrls) {
+        this.documentUrls = documentUrls;
     }
 }

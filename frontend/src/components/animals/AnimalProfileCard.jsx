@@ -283,13 +283,34 @@ export default function AnimalProfileCard({
             </div>
 
             <div className="mb-6 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <svg className="w-4 h-4 text-brand-burnt" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path d="M12 4.5v15m7.5-7.5h-15" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <h2 className="text-xs uppercase tracking-wider font-bold text-brand-taupe">
-                  Dossier médical &amp; soins
-                </h2>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <svg className="w-4 h-4 text-brand-burnt" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path d="M12 4.5v15m7.5-7.5h-15" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <h2 className="text-xs uppercase tracking-wider font-bold text-brand-taupe">
+                    Dossier médical &amp; soins
+                  </h2>
+                </div>
+                {estPersonnel && dossierMedical && (
+                  <Link
+                    to="/personnel/dossiers-medicaux"
+                    state={{ ouvrirDossierId: dossierMedical.id }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-burnt hover:text-[#B0452A] transition-colors"
+                  >
+                    <span>Consulter le dossier médical</span>
+                    <span>→</span>
+                  </Link>
+                )}
+                {estPersonnel && !dossierMedical && (
+                  <Link
+                    to="/personnel/dossiers-medicaux"
+                    state={{ creerPourAnimalId: animal.id }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-burnt hover:text-[#B0452A] transition-colors"
+                  >
+                    <span>+ Créer le dossier médical</span>
+                  </Link>
+                )}
               </div>
 
               {dossierMedical ? (
@@ -299,15 +320,17 @@ export default function AnimalProfileCard({
                       Stérilisation
                     </span>
                     <div className="flex items-center gap-1.5 font-medium text-brand-dark">
-                      {dossierMedical.sterilise ? (
+                      {dossierMedical.sterilise === true ? (
                         <>
                           <svg className="w-4 h-4 text-brand-forest stroke-current" fill="none" strokeWidth="2.5" viewBox="0 0 24 24">
                             <path d="M4.5 12.75l6 6 9-13.5" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                           <span>Stérilisé(e)</span>
                         </>
-                      ) : (
+                      ) : dossierMedical.sterilise === false ? (
                         <span>Non stérilisé(e)</span>
+                      ) : (
+                        <span className="text-brand-taupe italic">Information non renseignée</span>
                       )}
                     </div>
                   </div>
@@ -316,7 +339,11 @@ export default function AnimalProfileCard({
                       Allergies
                     </span>
                     <span className="font-medium text-brand-dark">
-                      {dossierMedical.allergies || 'Aucune connue'}
+                      {dossierMedical.allergies ? (
+                        dossierMedical.allergies
+                      ) : (
+                        <span className="text-brand-taupe italic">Aucune connue</span>
+                      )}
                     </span>
                   </div>
                   <div className="flex items-start p-4 gap-4">
@@ -324,7 +351,11 @@ export default function AnimalProfileCard({
                       Vaccinations
                     </span>
                     <span className="flex-1 font-medium text-brand-dark leading-relaxed">
-                      {dossierMedical.vaccinsRecus || 'À jour du calendrier de base'}
+                      {dossierMedical.vaccinsRecus ? (
+                        dossierMedical.vaccinsRecus
+                      ) : (
+                        <span className="text-brand-taupe italic">Non renseigné</span>
+                      )}
                     </span>
                   </div>
                   <div className="flex items-center p-4 gap-4">
@@ -332,7 +363,11 @@ export default function AnimalProfileCard({
                       Traitements en cours
                     </span>
                     <span className="font-medium text-brand-dark">
-                      {dossierMedical.traitementsEnCours || 'Aucun'}
+                      {dossierMedical.traitementsEnCours ? (
+                        dossierMedical.traitementsEnCours
+                      ) : (
+                        <span className="text-brand-taupe italic">Aucun</span>
+                      )}
                     </span>
                   </div>
                 </div>

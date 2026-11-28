@@ -15,7 +15,7 @@ import NotFoundPage from './pages/public/NotFoundPage'
 
 // Pages internes de gestion du personnel
 import PersonnelLayout from './components/layout/PersonnelLayout'
-import PersonnelDashboard from './pages/personnel/PersonnelDashboard'
+import AssistantRafiqPage from './pages/personnel/AssistantRafiqPage'
 import GestionAnimauxPage from './pages/personnel/GestionAnimauxPage'
 import GestionDemandesPage from './pages/personnel/GestionDemandesPage'
 import DossiersMedicauxPage from './pages/personnel/DossiersMedicauxPage'
@@ -28,34 +28,32 @@ export default function App() {
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
+          {/* Routes publiques */}
           <Route element={<Layout />}>
-            {/* Routes publiques */}
             <Route index element={<HomePage />} />
             <Route path="animaux" element={<ExploreAnimalsPage />} />
             <Route path="animaux/:id" element={<AnimalDetailPage />} />
             <Route path="adopter/:id" element={<DemandeAdoptionPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
-
-            {/* Routes privées du personnel du refuge */}
-            <Route
-              path="personnel"
-              element={
-                <ProtectedRoute>
-                  <PersonnelLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<PersonnelDashboard />} />
-              <Route path="animaux" element={<GestionAnimauxPage />} />
-              <Route path="demandes" element={<GestionDemandesPage />} />
-              <Route path="dossiers-medicaux" element={<DossiersMedicauxPage />} />
-              <Route path="dons" element={<GestionDonsPage />} />
-              <Route path="equipe" element={<EquipePersonnelPage />} />
-            </Route>
-
-            {/* Page 404 */}
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
+
+          {/* Routes privées du personnel du refuge */}
+          <Route
+            path="personnel"
+            element={
+              <ProtectedRoute>
+                <PersonnelLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<AssistantRafiqPage />} />
+            <Route path="animaux" element={<GestionAnimauxPage />} />
+            <Route path="demandes" element={<GestionDemandesPage />} />
+            <Route path="dossiers-medicaux" element={<DossiersMedicauxPage />} />
+            <Route path="dons" element={<GestionDonsPage />} />
+            <Route path="equipe" element={<EquipePersonnelPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

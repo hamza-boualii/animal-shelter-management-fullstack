@@ -32,13 +32,19 @@ public class DemandeAdoptionService {
     public List<DemandeAdoptionResponse> getAllDemandes() {
         List<DemandeAdoptionResponse> responses = new ArrayList<>();
         for (DemandeAdoption demande : demandeDAO.findAll()) {
-            responses.add(DemandeAdoptionResponse.from(demande));
+            responses.add(toResponse(demande));
         }
         return responses;
     }
 
     public DemandeAdoptionResponse getDemandeById(int id) {
-        return DemandeAdoptionResponse.from(findDemande(id));
+        return toResponse(findDemande(id));
+    }
+
+    private DemandeAdoptionResponse toResponse(DemandeAdoption demande) {
+        DemandeAdoptionResponse response = DemandeAdoptionResponse.from(demande);
+        response.enrichirAvec(adoptantDAO.findById(demande.getAdoptantId()));
+        return response;
     }
 
     public DemandeAdoptionResponse createDemande(DemandeAdoptionRequest request) {
@@ -67,7 +73,7 @@ public class DemandeAdoptionService {
 
         demandeDAO.create(demande);
 
-        return DemandeAdoptionResponse.from(demande);
+        return toResponse(demande);
     }
 
     public DemandeAdoptionResponse updateStatut(int id, DemandeStatutRequest request) {
@@ -77,19 +83,9 @@ public class DemandeAdoptionService {
         demandeDAO.updateStatut(id, request.getStatut());
         demande.setStatut(request.getStatut());
 
-        Animal animal = animalDAO.findById(demande.getAnimalId());
-        if (animal != null) {
-            if (request.getStatut() == StatutDemande.ACCEPTEE) {
-                animal.setStatut(StatutAnimal.ADOPTE);
-            } else if (request.getStatut() == StatutDemande.REFUSEE) {
-                animal.setStatut(StatutAnimal.DISPONIBLE);
-            } else {
-                animal.setStatut(StatutAnimal.EN_ATTENTE_ADOPTION);
-            }
-            animalDAO.update(animal);
-        }
-
-        return DemandeAdoptionResponse.from(demande);
+        // La décision d'adoption est tracée dans le dossier de candidature.
+        // Le statut de l'animal reste géré séparément par l'équipe du refuge.
+        return toResponse(demande);
     }
 
     private DemandeAdoption findDemande(int id) {

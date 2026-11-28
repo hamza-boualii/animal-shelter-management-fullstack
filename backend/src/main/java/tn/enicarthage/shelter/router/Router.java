@@ -11,19 +11,24 @@ import com.sun.net.httpserver.HttpExchange;
 import tn.enicarthage.shelter.config.UploadConfig;
 import tn.enicarthage.shelter.controller.AdoptantController;
 import tn.enicarthage.shelter.controller.AnimalController;
+import tn.enicarthage.shelter.controller.AssistantController;
 import tn.enicarthage.shelter.controller.AuthController;
 import tn.enicarthage.shelter.controller.DemandeAdoptionController;
 import tn.enicarthage.shelter.controller.DonController;
 import tn.enicarthage.shelter.controller.DossierMedicalController;
+import tn.enicarthage.shelter.dao.DossierMedicalDAO;
 import tn.enicarthage.shelter.dao.PersonnelDAO;
 import tn.enicarthage.shelter.dto.AdoptantRequest;
 import tn.enicarthage.shelter.dto.AnimalRequest;
+import tn.enicarthage.shelter.dto.AssistantChatRequest;
 import tn.enicarthage.shelter.dto.DemandeAdoptionRequest;
 import tn.enicarthage.shelter.dto.DemandeStatutRequest;
 import tn.enicarthage.shelter.dto.DonRequest;
+import tn.enicarthage.shelter.dto.DossierMedicalPublicResponse;
 import tn.enicarthage.shelter.dto.DossierMedicalRequest;
 import tn.enicarthage.shelter.dto.LoginRequest;
 import tn.enicarthage.shelter.exception.ResourceNotFoundException;
+import tn.enicarthage.shelter.model.DossierMedical;
 import tn.enicarthage.shelter.service.ImageUploadService;
 import tn.enicarthage.shelter.util.MultipartUtil;
 
@@ -38,7 +43,7 @@ import java.time.LocalDateTime;
 
 public class Router {
 
-    private record Reponse(int statut, String contentType, byte[] corps) {
+    public record Reponse(int statut, String contentType, byte[] corps) {
         public Reponse(int statut, String corpsJson) {
             this(statut, "application/json; charset=utf-8",
                     corpsJson == null ? new byte[0] : corpsJson.getBytes(StandardCharsets.UTF_8));
@@ -62,6 +67,7 @@ public class Router {
             .create();
 
     private final AnimalController animalController = new AnimalController();
+    private final AssistantController assistantController = new AssistantController();
     private final AdoptantController adoptantController = new AdoptantController();
     private final AuthController authController = new AuthController();
     private final DemandeAdoptionController demandeAdoptionController = new DemandeAdoptionController();
@@ -69,6 +75,7 @@ public class Router {
     private final DonController donController = new DonController();
     private final ImageUploadService imageUploadService = new ImageUploadService();
     private final PersonnelDAO personnelDAO = new PersonnelDAO();
+    private final DossierMedicalDAO dossierMedicalDAO = new DossierMedicalDAO();
 
     public void dispatcher(HttpExchange exchange) throws IOException {
         String methode = exchange.getRequestMethod();
@@ -91,6 +98,8 @@ public class Router {
             envoyerJson(exchange, 404, messageErreur(e));
         } catch (SecurityException e) {
             envoyerJson(exchange, 401, messageErreur(e));
+        } catch (IllegalStateException e) {
+            envoyerJson(exchange, 503, messageErreur(e));
         } catch (IllegalArgumentException e) {
             envoyerJson(exchange, 400, messageErreur(e));
         } catch (Exception e) {
@@ -107,6 +116,8 @@ public class Router {
         switch (segments[1]) {
             case "animaux":
                 return routesAnimaux(methode, segments, exchange);
+            case "assistant":
+                return routesAssistant(methode, segments, exchange);
             case "uploads":
                 return routesUploads(methode, segments, exchange);
             case "adoptants":
@@ -128,6 +139,7 @@ public class Router {
     // Animaux
     // GET    /animaux
     // GET    /animaux/{id}
+    // GET    /animaux/{id}/dossier-medical (public summary)
     // POST   /animaux
     // PUT    /animaux/{id}
     // DELETE /animaux/{id}
@@ -170,6 +182,19 @@ public class Router {
                     throw new IllegalArgumentException("Methode non supportee : " + methode
                             + " /animaux/{id}");
             }
+        }
+
+        if (segments.length == 4 && "dossier-medical".equals(segments[3])) {
+            int id = entier(segments[2]);
+            if (!"GET".equals(methode)) {
+                throw new IllegalArgumentException("Methode non supportee : " + methode
+                        + " /animaux/{id}/dossier-medical");
+            }
+            DossierMedical dossier = dossierMedicalDAO.findByAnimalId(id);
+            if (dossier == null) {
+                throw new ResourceNotFoundException("Dossier medical introuvable pour l'animal : " + id);
+            }
+            return new Reponse(200, gson.toJson(DossierMedicalPublicResponse.from(dossier)));
         }
 
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
@@ -265,7 +290,7 @@ public class Router {
     }
 
     // ---------------------------------------------------------
-    // Dossiers medicaux
+    // Dossiers medicaux (Réservé au Personnel)
     // GET    /dossiers-medicaux
     // GET    /dossiers-medicaux/{id}
     // POST   /dossiers-medicaux
@@ -274,6 +299,8 @@ public class Router {
     // ---------------------------------------------------------
     private Reponse routesDossiersMedicaux(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
+        verifierPersonnel(exchange);
+
         if (segments.length == 2) {
             switch (methode) {
                 case "GET":
@@ -354,15 +381,60 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
+    // ---------------------------------------------------------
+    // Assistant Rafiq (passerelle Ollama locale)
+    // GET  /assistant/status
+    // POST /assistant/chat
+    // ---------------------------------------------------------
+    private Reponse routesAssistant(String methode, String[] segments, HttpExchange exchange)
+            throws IOException {
+        if (segments.length == 3 && "status".equals(segments[2]) && "GET".equals(methode)) {
+            return new Reponse(200, gson.toJson(assistantController.statut()));
+        }
+
+        if (segments.length == 3 && "chat".equals(segments[2]) && "POST".equals(methode)) {
+            AssistantChatRequest request = lireCorps(exchange, AssistantChatRequest.class);
+            return new Reponse(200, gson.toJson(assistantController.discuter(request)));
+        }
+
+        throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
+    }
+
     private Reponse routesUploads(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
+        if (segments.length == 3 && "documents".equals(segments[2])) {
+            if ("POST".equals(methode)) {
+                return gererUploadDocument(exchange);
+            }
+            throw new IllegalArgumentException("Methode non supportee : " + methode + " /uploads/documents");
+        }
         if ("GET".equals(methode)) {
             return gererTelechargement(segments);
         }
-        if ("POST".equals(methode)) {
-            return gererUpload(exchange);
-        }
+
         throw new IllegalArgumentException("Methode non supportee : " + methode + " /uploads");
+    }
+
+    private Reponse gererUploadDocument(HttpExchange exchange) throws IOException {
+        verifierPersonnel(exchange);
+
+        String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+        byte[] corpsBrut;
+        try (InputStream input = exchange.getRequestBody()) {
+            corpsBrut = input.readAllBytes();
+        }
+
+        if (corpsBrut.length == 0) {
+            throw new IllegalArgumentException("Le document est vide.");
+        }
+
+        byte[] documentBytes = MultipartUtil.extraireFichier(corpsBrut, contentType);
+        String cheminRelatif = imageUploadService.enregistrerDocument(documentBytes);
+
+        record UploadDocumentDto(String documentUrl, String url) {
+        }
+
+        return new Reponse(200, gson.toJson(new UploadDocumentDto(cheminRelatif, cheminRelatif)));
     }
 
     private Reponse gererUpload(HttpExchange exchange) throws IOException {
@@ -375,7 +447,7 @@ public class Router {
         }
 
         if (corpsBrut.length == 0) {
-            throw new IllegalArgumentException("Le fichier image est vide.");
+            throw new IllegalArgumentException("L'image est vide.");
         }
 
         byte[] imageBytes = MultipartUtil.extraireFichier(corpsBrut, contentType);
@@ -403,7 +475,7 @@ public class Router {
         }
 
         if (personnelIdHeader == null || personnelIdHeader.isBlank()) {
-            throw new SecurityException("Acces refuse : authentification requise pour televerser une image.");
+            throw new SecurityException("Acces refuse : authentification requise en tant que personnel.");
         }
 
         try {
@@ -419,7 +491,6 @@ public class Router {
     private Reponse gererTelechargement(String[] segments) throws IOException {
         String sousDossier = "";
         String nomFichier = "";
-
         if (segments.length == 3) {
             nomFichier = segments[2];
         } else if (segments.length == 4) {
