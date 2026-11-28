@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,8 +16,8 @@ public class DossierMedicalDAO {
 
     public void create(DossierMedical dossier) {
         String sql = "INSERT INTO dossier_medical (animal_id, personnel_id, sterilise, allergies, "
-                + "vaccins_recus, traitements_en_cours, description, photo_urls) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                + "vaccins_recus, traitements_en_cours, description, photo_urls, document_urls) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -98,13 +99,13 @@ public class DossierMedicalDAO {
     public void update(DossierMedical dossier) {
         String sql = "UPDATE dossier_medical SET animal_id = ?, personnel_id = ?, sterilise = ?, "
                 + "allergies = ?, vaccins_recus = ?, traitements_en_cours = ?, description = ?, "
-                + "photo_urls = ? WHERE id = ?";
+                + "photo_urls = ?, document_urls = ? WHERE id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             remplir(statement, dossier);
-            statement.setInt(9, dossier.getId());
+            statement.setInt(10, dossier.getId());
             statement.executeUpdate();
         } catch (SQLException e) {
             if (e.getErrorCode() == 1062 || "23000".equals(e.getSQLState())) {
@@ -130,12 +131,17 @@ public class DossierMedicalDAO {
     private void remplir(PreparedStatement statement, DossierMedical dossier) throws SQLException {
         statement.setInt(1, dossier.getAnimalId());
         statement.setInt(2, dossier.getPersonnelId());
-        statement.setBoolean(3, dossier.isSterilise());
+        if (dossier.getSterilise() == null) {
+            statement.setNull(3, Types.BOOLEAN);
+        } else {
+            statement.setBoolean(3, dossier.getSterilise());
+        }
         statement.setString(4, dossier.getAllergies());
         statement.setString(5, dossier.getVaccinsRecus());
         statement.setString(6, dossier.getTraitementsEnCours());
         statement.setString(7, dossier.getDescription());
         statement.setString(8, dossier.getPhotoUrls());
+        statement.setString(9, dossier.getDocumentUrls());
     }
 
     private DossierMedical mapper(ResultSet result) throws SQLException {
@@ -143,12 +149,14 @@ public class DossierMedicalDAO {
         dossier.setId(result.getInt("id"));
         dossier.setAnimalId(result.getInt("animal_id"));
         dossier.setPersonnelId(result.getInt("personnel_id"));
-        dossier.setSterilise(result.getBoolean("sterilise"));
+        boolean steriliseVal = result.getBoolean("sterilise");
+        dossier.setSterilise(result.wasNull() ? null : steriliseVal);
         dossier.setAllergies(result.getString("allergies"));
         dossier.setVaccinsRecus(result.getString("vaccins_recus"));
         dossier.setTraitementsEnCours(result.getString("traitements_en_cours"));
         dossier.setDescription(result.getString("description"));
         dossier.setPhotoUrls(result.getString("photo_urls"));
+        dossier.setDocumentUrls(result.getString("document_urls"));
         return dossier;
     }
 }

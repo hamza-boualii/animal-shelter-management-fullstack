@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { animauxApi } from '../../api/animauxApi'
-import { dossiersMedicauxApi } from '../../api/dossiersMedicauxApi'
 import { useAuth } from '../../hooks/useAuth'
 import AnimalProfileCard from '../../components/animals/AnimalProfileCard'
 import Bouton from '../../components/ui/Bouton'
@@ -27,14 +26,16 @@ export default function AnimalDetailPage() {
         const animalRes = await animauxApi.obtenir(id)
         setAnimal(animalRes)
 
-        try {
-          const tousDossiers = await dossiersMedicauxApi.lister()
-          if (Array.isArray(tousDossiers)) {
-            const trouve = tousDossiers.find((d) => Number(d.animalId) === Number(id))
-            setDossierMedical(trouve || null)
+        // Dossier médical dérivé du backend (source unique de vérité sans fuite d'infos internes)
+        if (animalRes?.dossierMedical) {
+          setDossierMedical(animalRes.dossierMedical)
+        } else {
+          try {
+            const publicDossier = await animauxApi.obtenirDossierMedical(id)
+            setDossierMedical(publicDossier || null)
+          } catch {
+            setDossierMedical(null)
           }
-        } catch {
-          setDossierMedical(null)
         }
       } catch (err) {
         setErreur(err.message)

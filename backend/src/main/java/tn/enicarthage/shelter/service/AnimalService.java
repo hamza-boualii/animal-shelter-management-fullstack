@@ -5,15 +5,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import tn.enicarthage.shelter.config.UploadConfig;
 import tn.enicarthage.shelter.dao.AnimalDAO;
+import tn.enicarthage.shelter.dao.DossierMedicalDAO;
 import tn.enicarthage.shelter.dao.PersonnelDAO;
 import tn.enicarthage.shelter.dto.AnimalRequest;
 import tn.enicarthage.shelter.dto.AnimalResponse;
+import tn.enicarthage.shelter.dto.DossierMedicalPublicResponse;
 import tn.enicarthage.shelter.exception.ResourceNotFoundException;
 import tn.enicarthage.shelter.model.Animal;
+import tn.enicarthage.shelter.model.DossierMedical;
 import tn.enicarthage.shelter.model.StatutAnimal;
 import tn.enicarthage.shelter.util.ValidationUtil;
 
@@ -21,22 +26,41 @@ public class AnimalService {
 
     private final AnimalDAO animalDAO;
     private final PersonnelDAO personnelDAO;
+    private final DossierMedicalDAO dossierMedicalDAO;
 
     public AnimalService() {
         this.animalDAO = new AnimalDAO();
         this.personnelDAO = new PersonnelDAO();
+        this.dossierMedicalDAO = new DossierMedicalDAO();
     }
 
     public List<AnimalResponse> getAllAnimaux() {
+        List<DossierMedical> allDossiers = dossierMedicalDAO.findAll();
+        Map<Integer, DossierMedical> dossierMap = new HashMap<>();
+        for (DossierMedical d : allDossiers) {
+            dossierMap.put(d.getAnimalId(), d);
+        }
+
         List<AnimalResponse> responses = new ArrayList<>();
         for (Animal animal : animalDAO.findAll()) {
-            responses.add(AnimalResponse.from(animal));
+            AnimalResponse response = AnimalResponse.from(animal);
+            DossierMedical dossier = dossierMap.get(animal.getId());
+            if (dossier != null) {
+                response.setDossierMedical(DossierMedicalPublicResponse.from(dossier));
+            }
+            responses.add(response);
         }
         return responses;
     }
 
     public AnimalResponse getAnimalById(int id) {
-        return AnimalResponse.from(findAnimal(id));
+        Animal animal = findAnimal(id);
+        AnimalResponse response = AnimalResponse.from(animal);
+        DossierMedical dossier = dossierMedicalDAO.findByAnimalId(id);
+        if (dossier != null) {
+            response.setDossierMedical(DossierMedicalPublicResponse.from(dossier));
+        }
+        return response;
     }
 
     public AnimalResponse createAnimal(AnimalRequest request) {
@@ -73,7 +97,12 @@ public class AnimalService {
                 : request.getDateArrivee());
 
         animalDAO.update(animal);
-        return AnimalResponse.from(animal);
+        AnimalResponse response = AnimalResponse.from(animal);
+        DossierMedical dossier = dossierMedicalDAO.findByAnimalId(id);
+        if (dossier != null) {
+            response.setDossierMedical(DossierMedicalPublicResponse.from(dossier));
+        }
+        return response;
     }
 
     public void deleteAnimal(int id) {

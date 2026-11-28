@@ -4,12 +4,13 @@ public class DossierMedicalRequest {
 
     private int animalId;
     private int personnelId;
-    private boolean sterilise;
+    private Boolean sterilise;
     private String allergies;
     private String vaccinsRecus;
     private String traitementsEnCours;
     private String description;
     private String photoUrls;
+    private String documentUrls;
 
     public int getAnimalId() {
         return animalId;
@@ -27,11 +28,15 @@ public class DossierMedicalRequest {
         this.personnelId = personnelId;
     }
 
-    public boolean isSterilise() {
+    public Boolean getSterilise() {
         return sterilise;
     }
 
-    public void setSterilise(boolean sterilise) {
+    public Boolean isSterilise() {
+        return sterilise;
+    }
+
+    public void setSterilise(Boolean sterilise) {
         this.sterilise = sterilise;
     }
 
@@ -73,5 +78,13 @@ public class DossierMedicalRequest {
 
     public void setPhotoUrls(String photoUrls) {
         this.photoUrls = photoUrls;
+    }
+
+    public String getDocumentUrls() {
+        return documentUrls;
+    }
+
+    public void setDocumentUrls(String documentUrls) {
+        this.documentUrls = documentUrls;
     }
 }

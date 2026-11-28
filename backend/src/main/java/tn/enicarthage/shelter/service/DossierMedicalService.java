@@ -97,12 +97,13 @@ public class DossierMedicalService {
         DossierMedical dossier = new DossierMedical();
         dossier.setAnimalId(request.getAnimalId());
         dossier.setPersonnelId(request.getPersonnelId());
-        dossier.setSterilise(request.isSterilise());
+        dossier.setSterilise(request.getSterilise());
         dossier.setAllergies(request.getAllergies());
         dossier.setVaccinsRecus(request.getVaccinsRecus());
         dossier.setTraitementsEnCours(request.getTraitementsEnCours());
         dossier.setDescription(request.getDescription());
         dossier.setPhotoUrls(request.getPhotoUrls());
+        dossier.setDocumentUrls(request.getDocumentUrls());
         return dossier;
     }
 }

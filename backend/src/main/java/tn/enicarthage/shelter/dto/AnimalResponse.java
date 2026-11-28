@@ -23,6 +23,13 @@ public class AnimalResponse {
     private StatutAnimal statut;
     private LocalDate dateArrivee;
 
+    // Champs médicaux synchronisés dérivés du dossier médical (source unique de vérité)
+    private DossierMedicalPublicResponse dossierMedical;
+    private Boolean sterilise;
+    private String allergies;
+    private String vaccinsRecus;
+    private String traitementsEnCours;
+
     public AnimalResponse() {
     }
 
@@ -137,5 +144,56 @@ public class AnimalResponse {
 
     public void setDateArrivee(LocalDate dateArrivee) {
         this.dateArrivee = dateArrivee;
+    }
+
+    public DossierMedicalPublicResponse getDossierMedical() {
+        return dossierMedical;
+    }
+
+    public void setDossierMedical(DossierMedicalPublicResponse dossierMedical) {
+        this.dossierMedical = dossierMedical;
+        if (dossierMedical != null) {
+            this.sterilise = dossierMedical.getSterilise();
+            this.allergies = dossierMedical.getAllergies();
+            this.vaccinsRecus = dossierMedical.getVaccinsRecus();
+            this.traitementsEnCours = dossierMedical.getTraitementsEnCours();
+        } else {
+            this.sterilise = null;
+            this.allergies = null;
+            this.vaccinsRecus = null;
+            this.traitementsEnCours = null;
+        }
+    }
+
+    public Boolean getSterilise() {
+        return sterilise;
+    }
+
+    public void setSterilise(Boolean sterilise) {
+        this.sterilise = sterilise;
+    }
+
+    public String getAllergies() {
+        return allergies;
+    }
+
+    public void setAllergies(String allergies) {
+        this.allergies = allergies;
+    }
+
+    public String getVaccinsRecus() {
+        return vaccinsRecus;
+    }
+
+    public void setVaccinsRecus(String vaccinsRecus) {
+        this.vaccinsRecus = vaccinsRecus;
+    }
+
+    public String getTraitementsEnCours() {
+        return traitementsEnCours;
+    }
+
+    public void setTraitementsEnCours(String traitementsEnCours) {
+        this.traitementsEnCours = traitementsEnCours;
     }
 }
