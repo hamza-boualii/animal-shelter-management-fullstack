@@ -32,8 +32,8 @@ public class DossierMedicalSyncTest {
 
     @Test
     public void testDossierMedicalPublicResponseNeContientPasDeChampsConfidentiels() {
-        // Vérifie qu'aucun champ sensible / interne (description, documentUrls, photoUrls, personnelId)
-        // n'existe dans la classe DossierMedicalPublicResponse
+
+
         List<String> fieldNames = Arrays.stream(DossierMedicalPublicResponse.class.getDeclaredFields())
                 .map(Field::getName)
                 .toList();
@@ -99,7 +99,6 @@ public class DossierMedicalSyncTest {
         assertNull(animalResponse.getDossierMedical());
         assertNull(animalResponse.getSterilise());
 
-        // Attachement du dossier médical (source unique de vérité)
         DossierMedical dossier = new DossierMedical();
         dossier.setId(101);
         dossier.setAnimalId(1);
@@ -117,7 +116,6 @@ public class DossierMedicalSyncTest {
         assertEquals("À jour", animalResponse.getVaccinsRecus());
         assertEquals("Aucun", animalResponse.getTraitementsEnCours());
 
-        // Test sérialisation sans fuite
         String json = gson.toJson(animalResponse);
         assertFalse(json.contains("Confidentiel"));
         assertTrue(json.contains("\"sterilise\":false"));
@@ -128,7 +126,7 @@ public class DossierMedicalSyncTest {
         DossierMedical dossierInconnu = new DossierMedical();
         dossierInconnu.setId(20);
         dossierInconnu.setAnimalId(8);
-        dossierInconnu.setSterilise(null); // Information non renseignée / inconnue
+        dossierInconnu.setSterilise(null);
 
         DossierMedicalPublicResponse publicDto = DossierMedicalPublicResponse.from(dossierInconnu);
         assertNull(publicDto.getSterilise(), "Une stérilisation inconnue doit rester null et ne pas être inventée comme false ou true");

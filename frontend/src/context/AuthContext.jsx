@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+
 import { createContext, useState, useEffect, useCallback } from 'react'
 import { authApi } from '../api/authApi'
 import { ROLES } from '../utils/constantes'
@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
     try {
       const sauvegarde = localStorage.getItem(STORAGE_KEY)
       return sauvegarde ? JSON.parse(sauvegarde) : null
-    } catch {
+    } catch {}
       return null
     }
   })
@@ -23,8 +23,8 @@ export function AuthProvider({ children }) {
     if (utilisateur) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(utilisateur))
-      } catch {
-        // Ignorer les erreurs de quota localStorage
+      } catch {}
+
       }
     } else {
       localStorage.removeItem(STORAGE_KEY)
@@ -50,7 +50,7 @@ export function AuthProvider({ children }) {
         } catch (erreurPrincipale) {
           try {
             reponse = await tentatives[1](identifiant, motDePasse)
-          } catch {
+          } catch {}
             throw erreurPrincipale
           }
         }

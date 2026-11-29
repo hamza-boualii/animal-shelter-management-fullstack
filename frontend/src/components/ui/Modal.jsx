@@ -9,7 +9,6 @@ export default function Modal({ ouvert, onFermer, titre, children, taille = 'md'
       if (e.key === 'Escape') onFermer()
     }
 
-    // Lock page scroll and restore the previous value on close/unmount.
     const debordementPrecedent = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', gererEchap)
@@ -29,8 +28,6 @@ export default function Modal({ ouvert, onFermer, titre, children, taille = 'md'
     xl: 'max-w-4xl',
   }
 
-  // Portal into document.body so `fixed` is measured against the window,
-  // not against an animated ancestor (the personnel page transition).
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-dark/60 backdrop-blur-sm"
@@ -55,7 +52,6 @@ export default function Modal({ ouvert, onFermer, titre, children, taille = 'md'
             ✕
           </button>
         </div>
-        {/* Only this body scrolls, so the title and the form footer stay visible. */}
         <div className="flex-1 min-h-0 overflow-y-auto p-6">{children}</div>
       </div>
     </div>,

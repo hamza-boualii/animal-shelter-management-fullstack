@@ -14,7 +14,7 @@ export default function HeroSection({ totalAnimaux = 0 }) {
   const imageRef = useRef(null)
 
   useEffect(() => {
-    // Entrée orchestrée — cascade cinématique à l'apparition
+
     const elements = [
       badgeRef.current,
       titreRef.current,
@@ -23,7 +23,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
       metriquesRef.current,
     ].filter(Boolean)
 
-    // Initialiser les éléments hors-écran
     elements.forEach((el) => {
       el.style.opacity = '0'
       el.style.transform = 'translateY(28px)'
@@ -33,7 +32,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
       imageRef.current.style.transform = 'scale(0.92) translateY(20px)'
     }
 
-    // Déclencher l'animation après un court délai (garantir le rendu initial)
     const timer = setTimeout(() => {
       try {
         animate(elements, {
@@ -55,7 +53,7 @@ export default function HeroSection({ totalAnimaux = 0 }) {
           })
         }
       } catch {
-        // Fallback gracieux : rendre les éléments visibles sans animation
+
         elements.forEach((el) => {
           el.style.opacity = '1'
           el.style.transform = 'none'
@@ -67,7 +65,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
       }
     }, 60)
 
-    // Effet parallaxe subtil sur le filigrane "COMPANIONS" lors du scroll
     const onScroll = () => {
       if (!watermarkRef.current) return
       const scrollY = window.scrollY
@@ -85,7 +82,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
 
   return (
     <section ref={sectionRef} className="relative overflow-hidden pt-8 pb-16 lg:py-20" id="hero">
-      {/* Filigrane d'arrière-plan textuel Stitch avec parallaxe */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden -z-10 opacity-30">
         <span
           ref={watermarkRef}
@@ -97,7 +93,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Colonne gauche : Titres éditoriaux & Call to Actions */}
           <div className="lg:col-span-7 space-y-6">
             <div
               ref={badgeRef}
@@ -144,8 +139,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
                 </Bouton>
               </a>
             </div>
-
-            {/* Métriques réelles issues du sanctuaire */}
             <div ref={metriquesRef} className="pt-6 grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-brand-burnt/15">
               <div className="bg-white/80 backdrop-blur-sm p-4 rounded-2xl border border-brand-burnt/10 shadow-sm">
                 <p className="text-2xl font-black text-brand-burnt">
@@ -165,8 +158,6 @@ export default function HeroSection({ totalAnimaux = 0 }) {
               </div>
             </div>
           </div>
-
-          {/* Colonne droite : Photographie principale du sanctuaire */}
           <div className="lg:col-span-5 relative">
             <div className="absolute -top-6 -right-6 w-80 h-80 bg-brand-peach/30 rounded-full blur-3xl -z-10"></div>
             

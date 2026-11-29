@@ -2,17 +2,7 @@ package tn.enicarthage.shelter.dto;
 
 import tn.enicarthage.shelter.model.DossierMedical;
 
-/**
- * DTO public pour le dossier médical.
- * Expose strictement et uniquement les 4 champs médicaux autorisés pour la consultation publique :
- * - Stérilisation
- * - Allergies
- * - Vaccins reçus
- * - Traitements en cours
- *
- * Les observations internes (description), documents médicaux (documentUrls)
- * et photos médicales (photoUrls) sont rigoureusement exclus et réservés au personnel.
- */
+
 public class DossierMedicalPublicResponse {
 
     private int id;

@@ -19,12 +19,7 @@ import tn.enicarthage.shelter.dto.AssistantChatResponse;
 import tn.enicarthage.shelter.dto.AssistantMessage;
 import tn.enicarthage.shelter.dto.AssistantStatusResponse;
 
-/**
- * Passerelle vers le modèle local Ollama utilisé par l'espace personnel.
- *
- * <p>Le serveur Java ne génère aucune réponse factice : si Ollama n'est pas
- * démarré, une erreur explicite est renvoyée à l'interface.</p>
- */
+
 public class AssistantService {
 
     private static final String DEFAULT_OLLAMA_URL = "http://localhost:11434";

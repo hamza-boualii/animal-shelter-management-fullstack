@@ -4,7 +4,6 @@ import Layout from './components/layout/Layout'
 import ProtectedRoute from './components/layout/ProtectedRoute'
 import ScrollToTop from './components/layout/ScrollToTop'
 
-// Pages publiques
 import HomePage from './pages/public/HomePage'
 import ExploreAnimalsPage from './pages/public/ExploreAnimalsPage'
 import AnimalDetailPage from './pages/public/AnimalDetailPage'
@@ -13,7 +12,6 @@ import LoginPage from './pages/public/LoginPage'
 import RegisterPage from './pages/public/RegisterPage'
 import NotFoundPage from './pages/public/NotFoundPage'
 
-// Pages internes de gestion du personnel
 import PersonnelLayout from './components/layout/PersonnelLayout'
 import AssistantRafiqPage from './pages/personnel/AssistantRafiqPage'
 import GestionAnimauxPage from './pages/personnel/GestionAnimauxPage'
@@ -28,7 +26,6 @@ export default function App() {
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
-          {/* Routes publiques */}
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="animaux" element={<ExploreAnimalsPage />} />
@@ -38,8 +35,6 @@ export default function App() {
             <Route path="register" element={<RegisterPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
-
-          {/* Routes privées du personnel du refuge */}
           <Route
             path="personnel"
             element={

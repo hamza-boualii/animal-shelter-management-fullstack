@@ -30,7 +30,6 @@ export default function AssistantRafiqPage() {
   const chatBottomRef = useRef(null)
   const fileInputRef = useRef(null)
 
-  // Vérifier le statut de l'assistant au montage
   useEffect(() => {
     let annule = false
     async function verifierStatut() {
@@ -59,7 +58,6 @@ export default function AssistantRafiqPage() {
     }
   }, [])
 
-  // Gérer les suggestions passées via location.state
   useEffect(() => {
     if (location.state?.promptPredefini) {
       const timer = setTimeout(() => {
@@ -79,14 +77,12 @@ export default function AssistantRafiqPage() {
     }
   }, [location.state])
 
-  // Défilement automatique vers le bas lors de nouveaux messages
   useEffect(() => {
     if (messages.length > 0) {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, chargement])
 
-  // Ajustement de la hauteur du textarea
   const ajusterHauteur = (e) => {
     const el = e.target
     setPrompt(el.value)
@@ -94,7 +90,6 @@ export default function AssistantRafiqPage() {
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`
   }
 
-  // Préparation du contexte réel pour enrichir les réponses
   const construireContexte = () => {
     const resumeAnimaux = (tousLesAnimaux || [])
       .map((a) => `${a.nom} (${a.espece}, ${a.race || 'Race indéterminée'}, statut: ${a.statut})`)
@@ -248,9 +243,7 @@ export default function AssistantRafiqPage() {
   return (
     <main className="relative pt-16 flex-1 w-full bg-[#FFF5EF] flex flex-col justify-between">
       <div className="w-full pt-10 sm:pt-14 px-6 md:px-10 pb-12 max-w-5xl mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
-        {/* Zone centrale de concentration (max 820px) */}
         <div className="w-full max-w-[820px] flex flex-col items-center text-center">
-          {/* Badge de statut du modèle local Ollama */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#EADCD4] shadow-[0_1px_3px_rgba(52,46,43,0.04)] mb-space-md transition-all duration-200 whitespace-nowrap text-[#342E2B] text-[13px] font-medium">
             <span className="relative flex h-2 w-2">
               <span
@@ -280,8 +273,6 @@ export default function AssistantRafiqPage() {
               Je suis <span className="font-semibold text-[#342E2B]">Rafiq</span>, votre assistant au quotidien pour faciliter la gestion et le suivi bienveillant des résidents du sanctuaire.
             </p>
           </div>
-
-          {/* Discussion interactive si des messages existent */}
           {messages.length > 0 && (
             <div className="w-full text-left space-y-4 mb-8">
               {messages.map((msg, index) => (
@@ -325,8 +316,6 @@ export default function AssistantRafiqPage() {
               <div ref={chatBottomRef} />
             </div>
           )}
-
-          {/* Boîte de saisie principale */}
           <div className="w-full mb-8 relative">
             <div
               id="input-container"
@@ -413,8 +402,6 @@ export default function AssistantRafiqPage() {
               </div>
             </div>
           </div>
-
-          {/* Grille de suggestions si la conversation débute */}
           {messages.length === 0 && (
             <div className="w-full text-left mb-6">
               <div className="flex items-center justify-between mb-3 px-1">
@@ -467,8 +454,6 @@ export default function AssistantRafiqPage() {
               </div>
             </div>
           )}
-
-          {/* Avis de non-responsabilité */}
           <div className="flex items-center justify-center gap-2 text-center max-w-xl pb-4">
             <span className="material-symbols-outlined text-[16px] text-[#8D7B74] flex-shrink-0">
               info

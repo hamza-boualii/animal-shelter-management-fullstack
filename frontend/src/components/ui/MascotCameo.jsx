@@ -1,20 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { animate } from 'animejs'
 
-/**
- * Composant mascotte animé 2D avec Anime.js v4.
- *
- * Note technique d'architecture : La mascotte source est une image matricielle aplatie (PNG).
- * Les membres ou la queue individuels ne peuvent être articulés séparément sans découpage
- * en calques SVG distincts. En revanche, les cinématiques globales (translation, rebond,
- * inclinaison/wagging, apparition en surgissement, respiration posée 'sit') sont orchestrées
- * avec précision pour donner vie au compagnon doré.
- */
-// Mascotte dorée temporairement désactivée selon les exigences de la refonte visuelle (facile à réactiver)
 const MASCOTTE_ACTIVEE = false
 
 export default function MascotCameo({
-  mode = 'float', // 'float' | 'bounce' | 'wag' | 'peek' | 'sit'
+  mode = 'float',
   taille = 60,
   bulle = null,
   titreBulle = 'Rafiq Scout',
@@ -71,8 +61,8 @@ export default function MascotCameo({
           ease: 'inOutQuad',
         })
       }
-    } catch {
-      // Fallback gracieux si l'environnement bloque Anime.js
+    } catch {}
+
     }
 
     return () => {
@@ -80,8 +70,8 @@ export default function MascotCameo({
         if (animRef.current && typeof animRef.current.pause === 'function') {
           animRef.current.pause()
         }
-      } catch {
-        // no-op
+      } catch {}
+
       }
     }
   }, [mode])

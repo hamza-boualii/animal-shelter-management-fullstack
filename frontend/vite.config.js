@@ -5,17 +5,6 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { Scanner } from '@tailwindcss/oxide'
 
-// Tailwind v4 normally discovers utility classes by scanning the project with
-// @tailwindcss/oxide. On hosts where the Oxide native binary cannot run (for
-// example, an Application Control policy blocking the unsigned .node file),
-// Tailwind silently falls back to its WASI scanner, which cannot read the
-// Windows filesystem and therefore finds no classes. The result is a stylesheet
-// containing only preflight and the custom utilities — the app looks unstyled.
-//
-// This plugin performs the same extraction with Oxide's content-based
-// `scanFiles` API (which does not need filesystem access) and feeds the
-// candidates to Tailwind through the `@source inline(...)` directive. It is a
-// no-op when the native scanner works, so normal projects are unaffected.
 function tailwindSourceFallback() {
   let root = ''
   let needsFallback = false
@@ -52,8 +41,6 @@ function tailwindSourceFallback() {
     configResolved(config) {
       root = config.root
 
-      // If the native scanner can read the project, Tailwind already generates
-      // the right CSS and this plugin does nothing.
       const scanner = new Scanner({
         sources: [{ base: root, pattern: '**/*', negated: false }],
       })
@@ -75,14 +62,11 @@ function tailwindSourceFallback() {
         const contents = fs.readFileSync(file, 'utf8')
         const extension = path.extname(file).slice(1)
         for (const candidate of scanner.scanFiles([{ content: contents, extension }])) {
-          // `@source inline()` separates candidates by whitespace and uses
-          // double quotes; skip the rare token that cannot be represented.
+
           if (candidate && !/[\s"\\]/.test(candidate)) candidates.add(candidate)
         }
       }
 
-      // Keep Vite watching the scanned files so the stylesheet is regenerated
-      // when a class is added or removed during development.
       for (const file of files) this.addWatchFile(file)
 
       return {
@@ -105,15 +89,11 @@ function tailwindSourceFallback() {
 
       for (const cssModule of cssModules) server.moduleGraph.invalidateModule(cssModule)
 
-      // Tailwind's Vite plugin caches its compiler per CSS module and only
-      // rebuilds when a build dependency changes. Touch the entry stylesheet so
-      // the newly extracted candidate list is picked up during development.
       try {
         const now = new Date()
         fs.utimesSync(path.join(root, 'src/index.css'), now, now)
       } catch {
-        // If the stylesheet cannot be touched, the styles still work; only the
-        // live update for a newly added class is skipped.
+
       }
 
       return [...new Set([...modules, ...cssModules])]
@@ -121,7 +101,6 @@ function tailwindSourceFallback() {
   }
 }
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     tailwindSourceFallback(),

@@ -6,7 +6,6 @@ export default function AnimalCard({ animal, index = 0 }) {
   const statutInfo = STATUTS_ANIMAL[animal.statut] || STATUTS_ANIMAL.DISPONIBLE
   const photo = animal.photoUrl || ''
 
-
   const sexeInfo = SEXES[animal.sexe] || { label: animal.sexe, symbole: '' }
 
   const statusBadgeColor = {

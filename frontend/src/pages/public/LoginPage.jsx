@@ -34,7 +34,7 @@ export default function LoginPage() {
 
       navigate(destination, { replace: true })
     } catch {
-      // Erreur capturée par AuthContext
+
     }
   }
 

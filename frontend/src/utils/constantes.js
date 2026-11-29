@@ -1,6 +1,4 @@
-/**
- * Constantes de l'application Rafiq conformes au backend Java et à la base de données.
- */
+
 
 export const ESPECES = {
   CHIEN: { label: 'Chien', icone: '🐕' },

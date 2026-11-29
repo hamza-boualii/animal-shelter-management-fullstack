@@ -46,7 +46,6 @@ export default function AdoptionProcess() {
 
     const cardElements = cardsContainer ? Array.from(cardsContainer.children) : []
 
-    // Initialiser les éléments en attente d'apparition
     if (header) {
       header.style.opacity = '0'
       header.style.transform = 'translateY(24px)'
@@ -77,7 +76,7 @@ export default function AdoptionProcess() {
           })
         }
       } catch {
-        // Fallback gracieux en cas d'indisponibilité du moteur d'animation
+
         if (header) {
           header.style.opacity = '1'
           header.style.transform = 'none'
@@ -89,7 +88,6 @@ export default function AdoptionProcess() {
       }
     }
 
-    // Utiliser IntersectionObserver pour déclencher l'animation dès l'entrée dans le viewport
     if (typeof IntersectionObserver !== 'undefined') {
       const observer = new IntersectionObserver(
         (entries) => {
@@ -115,7 +113,6 @@ export default function AdoptionProcess() {
       className="py-20 lg:py-24 bg-brand-surface relative overflow-hidden"
       id="adoption-process"
     >
-      {/* Filigrane d'arrière-plan */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden -z-0 opacity-25">
         <span className="text-watermark font-extrabold text-[#DDC3AF]/40 uppercase tracking-tighter">
           PROCESS
@@ -123,7 +120,6 @@ export default function AdoptionProcess() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* En-tête de section avec mascotte */}
         <div ref={headerRef} className="text-center max-w-2xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-burnt/10 border border-brand-burnt/20 text-brand-burnt text-xs font-bold tracking-wider uppercase mb-3">
             Transparence &amp; Bienveillance
@@ -148,8 +144,6 @@ export default function AdoptionProcess() {
             />
           </div>
         </div>
-
-        {/* 4 Étapes numérotées au design soigné */}
         <div ref={cardsRef} className="space-y-4">
           {etapes.map((etape) => (
             <div

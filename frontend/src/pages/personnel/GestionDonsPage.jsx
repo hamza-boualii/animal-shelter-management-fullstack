@@ -8,17 +8,14 @@ export default function GestionDonsPage() {
   const { dons, chargement, erreur, creerDon, modifierDon, supprimerDon } = useDons()
   const { utilisateur } = useAuth()
 
-  // State
   const [recherche, setRecherche] = useState('')
-  const [filtreType, setFiltreType] = useState('ALL') // ALL | ARGENT | NATURE
+  const [filtreType, setFiltreType] = useState('ALL')
 
-  // Modals state
   const [modalFormOuvert, setModalFormOuvert] = useState(false)
   const [donEnEdition, setDonEnEdition] = useState(null)
   const [donASupprimer, setDonASupprimer] = useState(null)
-  const [photoAffichee, setPhotoAffichee] = useState(null) // { photoUrl, nom, desc }
+  const [photoAffichee, setPhotoAffichee] = useState(null)
 
-  // Form state
   const [formData, setFormData] = useState({
     nomDonateur: '',
     telephoneDonateur: '',
@@ -32,7 +29,6 @@ export default function GestionDonsPage() {
   const [chargementAction, setChargementAction] = useState(false)
   const [notification, setNotification] = useState(null)
 
-  // Calculations
   const stats = useMemo(() => {
     const total = dons.length
     const argentDons = dons.filter((d) => d.typeDon === 'ARGENT')
@@ -47,15 +43,13 @@ export default function GestionDonsPage() {
     }
   }, [dons])
 
-  // Filtered donations
   const donsFiltres = useMemo(() => {
     return dons.filter((don) => {
-      // Type filter
+
       if (filtreType !== 'ALL' && don.typeDon !== filtreType) {
         return false
       }
 
-      // Search query
       if (recherche.trim()) {
         const q = recherche.toLowerCase().trim()
         const nom = (don.nomDonateur || '').toLowerCase()
@@ -69,7 +63,6 @@ export default function GestionDonsPage() {
     })
   }, [dons, filtreType, recherche])
 
-  // Modal open handlers
   const ouvrirAjout = () => {
     setDonEnEdition(null)
     setFichierPhoto(null)
@@ -106,7 +99,6 @@ export default function GestionDonsPage() {
     setFichierPhoto(null)
   }
 
-  // Submit handler
   const soumettreForm = async (e) => {
     e.preventDefault()
     setChargementAction(true)
@@ -153,7 +145,6 @@ export default function GestionDonsPage() {
     }
   }
 
-  // Delete handler
   const confirmerSuppression = async () => {
     if (!donASupprimer) return
     setChargementAction(true)
@@ -171,7 +162,6 @@ export default function GestionDonsPage() {
   return (
     <main className="flex-1 flex flex-col pt-24 px-6 md:px-10 pb-16 max-w-7xl mx-auto w-full">
       <div className="w-full flex flex-col">
-        {/* Toast Notification */}
         {notification && (
           <div
             className={`mb-6 p-4 rounded-xl flex items-center justify-between text-sm ${
@@ -195,8 +185,6 @@ export default function GestionDonsPage() {
             </button>
           </div>
         )}
-
-        {/* En-tête */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
@@ -215,10 +203,7 @@ export default function GestionDonsPage() {
             <span>Ajouter un don</span>
           </button>
         </div>
-
-        {/* 3 Cartes KPI / Statistiques */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8 w-full">
-          {/* TOTAL DES DONS */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
               <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -235,8 +220,6 @@ export default function GestionDonsPage() {
               <span className="material-symbols-outlined text-[22px]">volunteer_activism</span>
             </div>
           </div>
-
-          {/* DONS FINANCIERS */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
               <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -253,8 +236,6 @@ export default function GestionDonsPage() {
               <span className="material-symbols-outlined text-[22px]">payments</span>
             </div>
           </div>
-
-          {/* DONS EN NATURE */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
               <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -272,8 +253,6 @@ export default function GestionDonsPage() {
             </div>
           </div>
         </div>
-
-      {/* Barre de Recherche et Filtres */}
       <div className="bg-white rounded-2xl border border-[#F0E6E0] shadow-[0_1px_3px_rgba(52,46,43,0.04)] p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
           <div className="relative flex-1 max-w-md">
@@ -328,8 +307,6 @@ export default function GestionDonsPage() {
           {donsFiltres.length} don{donsFiltres.length > 1 ? 's' : ''}
         </span>
       </div>
-
-      {/* Tableau des dons */}
       <div className="bg-white rounded-2xl border border-[#F0E6E0] shadow-[0_1px_3px_rgba(52,46,43,0.04)] overflow-hidden">
         {chargement ? (
           <div className="py-16 text-center text-[#8D7B74] text-sm flex flex-col items-center gap-2">
@@ -376,7 +353,6 @@ export default function GestionDonsPage() {
                       key={don.id}
                       className="hover:bg-[#FFF8F5]/60 transition-colors"
                     >
-                      {/* Donateur */}
                       <td className="py-3.5 px-6">
                         <div className="flex flex-col">
                           <span className="text-sm font-semibold text-[#2E2825]">
@@ -387,8 +363,6 @@ export default function GestionDonsPage() {
                           </span>
                         </div>
                       </td>
-
-                      {/* Type Badge */}
                       <td className="py-3.5 px-6">
                         {isArgent ? (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#FFDBCD] text-[#6D2700] text-xs font-semibold tracking-wide">
@@ -400,8 +374,6 @@ export default function GestionDonsPage() {
                           </span>
                         )}
                       </td>
-
-                      {/* Valeur / Contenu */}
                       <td className="py-3.5 px-6">
                         {isArgent ? (
                           <span className="text-sm font-semibold text-[#A2391D]">
@@ -415,22 +387,16 @@ export default function GestionDonsPage() {
                           </span>
                         )}
                       </td>
-
-                      {/* Description & Affectation */}
                       <td className="py-3.5 px-6 max-w-xs">
                         <span className="text-sm text-[#57423C] line-clamp-2">
                           {don.description || '—'}
                         </span>
                       </td>
-
-                      {/* Date */}
                       <td className="py-3.5 px-6 whitespace-nowrap">
                         <span className="text-sm text-[#8D7B74]">
                           {formaterDateCourte(don.date || don.dateDon)}
                         </span>
                       </td>
-
-                      {/* Photo Button or Dash */}
                       <td className="py-3.5 px-6 text-center">
                         {don.photoUrl ? (
                           <button
@@ -451,8 +417,6 @@ export default function GestionDonsPage() {
                           <span className="text-sm text-[#8D7B74] font-medium">—</span>
                         )}
                       </td>
-
-                      {/* Actions */}
                       <td className="py-3.5 px-6 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
@@ -481,12 +445,9 @@ export default function GestionDonsPage() {
           </div>
         )}
       </div>
-
-      {/* MODAL AJOUT / ÉDITION DE DON */}
       {modalFormOuvert && (
         <div className="fixed inset-0 z-50 bg-[#1F1610]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-[#C65335]/10 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
             <div className="p-6 border-b border-[#F0E6E0] flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-lg text-[#342E2B]">
@@ -504,10 +465,7 @@ export default function GestionDonsPage() {
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
-
-            {/* Modal Form */}
             <form onSubmit={soumettreForm} className="p-6 overflow-y-auto space-y-4">
-              {/* Donateur & Contact */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#342E2B] mb-1.5">
@@ -535,8 +493,6 @@ export default function GestionDonsPage() {
                   />
                 </div>
               </div>
-
-              {/* Type de don & Montant / Valeur */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#342E2B] mb-1.5">
@@ -567,8 +523,6 @@ export default function GestionDonsPage() {
                   />
                 </div>
               </div>
-
-              {/* Description & Affectation */}
               <div>
                 <label className="block text-xs font-semibold text-[#342E2B] mb-1.5">
                   Description &amp; Affectation *
@@ -586,8 +540,6 @@ export default function GestionDonsPage() {
                   className="w-full px-3.5 py-2 rounded-xl border border-[#DEC0B8] bg-[#FFF8F5] text-sm text-[#342E2B] focus:outline-none focus:ring-1 focus:ring-[#C65335] resize-none"
                 />
               </div>
-
-              {/* Date & Photo */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#342E2B] mb-1.5">
@@ -613,33 +565,7 @@ export default function GestionDonsPage() {
                       </span>
                       <input
                         type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            setFichierPhoto(e.target.files[0])
-                          }
-                        }}
-                      />
-                    </label>
-                    {(fichierPhoto || formData.photoUrl) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFichierPhoto(null)
-                          setFormData({ ...formData, photoUrl: '' })
-                        }}
-                        className="p-2 text-[#BA1A1A] hover:bg-[#FDF1EC] rounded-xl transition-colors"
-                        title="Retirer la photo"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">delete</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Modal Actions */}
+                        accept="image}
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#F0E6E0]">
                 <button
                   type="button"
@@ -669,8 +595,6 @@ export default function GestionDonsPage() {
           </div>
         </div>
       )}
-
-      {/* MODAL CONFIRMATION SUPPRESSION */}
       {donASupprimer && (
         <div className="fixed inset-0 z-50 bg-[#1F1610]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-[#C65335]/10 w-full max-w-sm p-6 flex flex-col gap-4">
@@ -708,8 +632,6 @@ export default function GestionDonsPage() {
           </div>
         </div>
       )}
-
-      {/* MODAL LIGHTBOX PHOTO */}
       {photoAffichee && (
         <div
           className="fixed inset-0 z-50 bg-[#1F1610]/70 backdrop-blur-md flex items-center justify-center p-4"

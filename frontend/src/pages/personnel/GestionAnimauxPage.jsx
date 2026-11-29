@@ -18,7 +18,6 @@ export default function GestionAnimauxPage() {
   const [notification, setNotification] = useState(null)
   const [actionEnCours, setActionEnCours] = useState(false)
 
-  // Modals state
   const [modalFormOuvert, setModalFormOuvert] = useState(false)
   const [animalEnEdition, setAnimalEnEdition] = useState(null)
   const [formDonnees, setFormDonnees] = useState({
@@ -37,7 +36,6 @@ export default function GestionAnimauxPage() {
   const [animalASupprimer, setAnimalASupprimer] = useState(null)
   const [animalDetail, setAnimalDetail] = useState(null)
 
-  // Statistiques calculées
   const stats = useMemo(() => {
     const total = tousLesAnimaux.length
     const enAttente = tousLesAnimaux.filter(
@@ -47,7 +45,6 @@ export default function GestionAnimauxPage() {
     return { total, enAttente, enSoins }
   }, [tousLesAnimaux])
 
-  // Filtrage des animaux
   const animauxFiltres = useMemo(() => {
     return tousLesAnimaux.filter((a) => {
       const q = recherche.toLowerCase().trim()
@@ -72,7 +69,6 @@ export default function GestionAnimauxPage() {
     })
   }, [tousLesAnimaux, recherche, filtreActif])
 
-  // Gestion de l'ouverture du formulaire d'ajout
   const ouvrirAjout = () => {
     setAnimalEnEdition(null)
     setFormDonnees({
@@ -90,7 +86,6 @@ export default function GestionAnimauxPage() {
     setModalFormOuvert(true)
   }
 
-  // Gestion de l'ouverture du formulaire d'édition
   const ouvrirEdition = (animal) => {
     setAnimalEnEdition(animal)
     setFormDonnees({
@@ -115,7 +110,6 @@ export default function GestionAnimauxPage() {
     setModalFormOuvert(true)
   }
 
-  // Soumission du formulaire (Ajout ou Édition)
   const soumettreFormulaire = async (e) => {
     e.preventDefault()
     setActionEnCours(true)
@@ -133,7 +127,6 @@ export default function GestionAnimauxPage() {
         }
       }
 
-      // Mapper le statut vers les constantes backend
       let statutBackend = formDonnees.statut
       if (statutBackend === 'EN SOINS') statutBackend = 'EN_SOIN'
       else if (statutBackend === 'EN ATTENTE') statutBackend = 'EN_ATTENTE_ADOPTION'
@@ -167,7 +160,6 @@ export default function GestionAnimauxPage() {
     }
   }
 
-  // Suppression
   const confirmerSuppression = async () => {
     if (!animalASupprimer) return
     setActionEnCours(true)
@@ -182,7 +174,6 @@ export default function GestionAnimauxPage() {
     }
   }
 
-  // Consulter le dossier complet
   const voirDossierComplet = (animal) => {
     const medDossier =
       dossiers.find((d) => Number(d.animalId) === Number(animal.id)) ||
@@ -245,8 +236,6 @@ export default function GestionAnimauxPage() {
             />
           </div>
         )}
-
-        {/* Heading area */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
@@ -265,8 +254,6 @@ export default function GestionAnimauxPage() {
             <span>Ajouter un animal</span>
           </button>
         </div>
-
-        {/* Stat Cards (3 per page) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8 w-full">
           <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
@@ -319,8 +306,6 @@ export default function GestionAnimauxPage() {
             </div>
           </div>
         </div>
-
-        {/* Toolbar de recherche et filtres */}
         <div className="bg-white border border-[#F0E6E0] rounded-2xl p-4 mb-6 shadow-[0_1px_3px_rgba(52,46,43,0.04)]">
           <div className="flex flex-col lg:flex-row items-center justify-between gap-3">
             <div className="relative w-full lg:w-80">
@@ -426,8 +411,6 @@ export default function GestionAnimauxPage() {
             </div>
           </div>
         </div>
-
-        {/* Grille de cartes des animaux */}
         {chargement ? (
           <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
             <span className="material-symbols-outlined text-[32px] animate-spin text-[#C65335]">
@@ -475,7 +458,6 @@ export default function GestionAnimauxPage() {
                   className="animal-card bg-white border border-[#F0E6E0] rounded-2xl overflow-hidden flex flex-col justify-between shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200"
                 >
                   <div>
-                    {/* Zone Image */}
                     <div className="relative w-full aspect-[16/10] overflow-hidden bg-[#FAF3EE]">
                       <img
                         src={imageSrc}
@@ -509,8 +491,6 @@ export default function GestionAnimauxPage() {
                         </span>
                       </div>
                     </div>
-
-                    {/* Contenu textuel */}
                     <div className="p-4">
                       <div className="flex items-baseline justify-between mb-0.5">
                         <h3 className="text-base font-bold text-[#342E2B]">{animal.nom}</h3>
@@ -524,8 +504,6 @@ export default function GestionAnimauxPage() {
                       </p>
                     </div>
                   </div>
-
-                  {/* Bouton d'action Consulter */}
                   <div className="p-4 pt-0">
                     <button
                       type="button"
@@ -543,8 +521,6 @@ export default function GestionAnimauxPage() {
         )}
 
       </div>
-
-      {/* MODAL 1: Ajouter / Modifier un animal */}
       {modalFormOuvert && (
         <div
           role="dialog"
@@ -681,55 +657,7 @@ export default function GestionAnimauxPage() {
                   </label>
                   <input
                     type="file"
-                    accept="image/*"
-                    onChange={(e) => setFichierPhoto(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] hover:file:bg-[#ebdcd5] cursor-pointer"
-                  />
-                  <input
-                    type="url"
-                    value={formDonnees.photoUrl}
-                    onChange={(e) => setFormDonnees({ ...formDonnees, photoUrl: e.target.value })}
-                    placeholder="Ou lien HTTPS vers l'image"
-                    className="mt-2 w-full px-4 py-2 text-xs bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl text-[#2b2118] placeholder-[#a6988f] focus:outline-none focus:ring-1 focus:ring-[#c65335]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                    Description &amp; comportement
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={formDonnees.description}
-                    onChange={(e) => setFormDonnees({ ...formDonnees, description: e.target.value })}
-                    placeholder="Caractère, habitudes, entente..."
-                    className="w-full px-4 py-2.5 text-sm bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl text-[#2b2118] placeholder-[#a6988f] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                  />
-                </div>
-
-                <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
-                  <button
-                    type="button"
-                    onClick={() => setModalFormOuvert(false)}
-                    className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-colors cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={actionEnCours}
-                    className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {actionEnCours ? 'Enregistrement...' : 'Enregistrer'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: Confirmation de Suppression */}
+                    accept="image}
       {animalASupprimer && (
         <div
           role="dialog"
@@ -798,8 +726,6 @@ export default function GestionAnimauxPage() {
           </div>
         </div>
       )}
-
-      {/* MODAL 3: Consulter le dossier complet (Fiche Détail) */}
       {animalDetail && (
         <div
           role="dialog"

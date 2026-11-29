@@ -50,12 +50,7 @@ public final class DatabaseConnection {
         }
     }
 
-    /**
-     * The only source copy of the schema is {@code <project-root>/database/database.sql}.
-     * Walk up from the working directory and from the compiled classes/JAR so the
-     * initializer works whether it is launched from the project root, from backend/,
-     * or from an IDE. It can be overridden with -Dshelter.database.script=...
-     */
+
     private static Path resolveDatabaseScript() {
         String override = System.getProperty(DATABASE_SCRIPT_PROPERTY);
         if (override != null && !override.isBlank()) {
@@ -76,7 +71,7 @@ public final class DatabaseConnection {
                 return fromCodeSource;
             }
         } catch (Exception ignored) {
-            // Fall through to the default project-root location.
+
         }
 
         return workingDir.resolve("database").resolve(DATABASE_SCRIPT_NAME);

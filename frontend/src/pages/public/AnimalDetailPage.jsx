@@ -26,7 +26,6 @@ export default function AnimalDetailPage() {
         const animalRes = await animauxApi.obtenir(id)
         setAnimal(animalRes)
 
-        // Dossier médical dérivé du backend (source unique de vérité sans fuite d'infos internes)
         if (animalRes?.dossierMedical) {
           setDossierMedical(animalRes.dossierMedical)
         } else {

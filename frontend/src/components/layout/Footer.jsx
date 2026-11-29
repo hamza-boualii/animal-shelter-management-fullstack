@@ -4,7 +4,6 @@ export default function Footer() {
   return (
     <footer className="bg-brand-dark text-white pt-16 pb-12 border-t border-brand-burnt/30" id="footer">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Rangée supérieure : Logo, Marque et Mission */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between pb-10 border-b border-white/10 gap-6">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-brand-burnt flex items-center justify-center text-white shadow-warm-sm">
@@ -27,10 +26,7 @@ export default function Footer() {
             Chaque animal mérite un compagnon. Dédié à relier les animaux secourus avec des familles aimantes et responsables.
           </p>
         </div>
-
-        {/* Rangée centrale : Colonnes éditoriales */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 py-10 border-b border-white/10 text-sm">
-          {/* Colonne 1 : Navigation */}
           <div>
             <h4 className="text-xs uppercase font-extrabold tracking-widest text-brand-peach mb-4">
               Explorer Rafiq
@@ -58,8 +54,6 @@ export default function Footer() {
               </li>
             </ul>
           </div>
-
-          {/* Colonne 2 : Horaires de visite */}
           <div>
             <h4 className="text-xs uppercase font-extrabold tracking-widest text-brand-peach mb-4">
               Horaires &amp; Visites
@@ -73,8 +67,6 @@ export default function Footer() {
               Ouvert tous les jours : 10h00 – 18h00
             </p>
           </div>
-
-          {/* Colonne 3 : Ligne d'assistance & Contact */}
           <div>
             <h4 className="text-xs uppercase font-extrabold tracking-widest text-brand-peach mb-4">
               Assistance &amp; Équipe
@@ -83,8 +75,6 @@ export default function Footer() {
             <p className="text-lg font-bold text-white mb-2">+1 (800) 555-RAFIQ</p>
             <p className="text-white/70 text-xs">contact@rafiq-refuge.org</p>
           </div>
-
-          {/* Colonne 4 : Engagement éthique */}
           <div>
             <h4 className="text-xs uppercase font-extrabold tracking-widest text-brand-peach mb-4">
               Engagement Éthique
@@ -97,8 +87,6 @@ export default function Footer() {
             </span>
           </div>
         </div>
-
-        {/* Rangée inférieure : Droits d'auteur et mentions */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-white/50 gap-4">
           <p>© 2026 Plateforme de refuge animalier Rafiq. Tous droits réservés.</p>
           <div className="flex items-center space-x-6">
