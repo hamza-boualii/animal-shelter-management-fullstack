@@ -53,7 +53,7 @@ export default function RegisterPage() {
         setCompteCree(true)
       }
     } catch {
-
+      return
     }
   }
 

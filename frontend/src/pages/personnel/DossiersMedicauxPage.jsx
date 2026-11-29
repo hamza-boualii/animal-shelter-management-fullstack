@@ -945,7 +945,32 @@ export default function DossiersMedicauxPage() {
                 <input
                   type="file"
                   multiple
-                  accept="image}
+                  accept="image/*"
+                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
+                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
+                <button
+                  type="button"
+                  onClick={() => setModalCreation(false)}
+                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionEnCours}
+                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {actionEnCours ? 'Création en cours...' : 'Créer le dossier'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {modalEdition && (
         <div
           role="dialog"
@@ -1089,7 +1114,32 @@ export default function DossiersMedicauxPage() {
                 <input
                   type="file"
                   multiple
-                  accept="image}
+                  accept="image/*"
+                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
+                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
+                <button
+                  type="button"
+                  onClick={() => setModalEdition(null)}
+                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionEnCours}
+                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {actionEnCours ? 'Enregistrement...' : 'Enregistrer les modifications'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {dossierASupprimer && (
         <div
           role="dialog"

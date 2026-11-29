@@ -61,8 +61,8 @@ export default function MascotCameo({
           ease: 'inOutQuad',
         })
       }
-    } catch {}
-
+    } catch {
+      animRef.current = null
     }
 
     return () => {
@@ -70,8 +70,8 @@ export default function MascotCameo({
         if (animRef.current && typeof animRef.current.pause === 'function') {
           animRef.current.pause()
         }
-      } catch {}
-
+      } catch {
+        animRef.current = null
       }
     }
   }, [mode])

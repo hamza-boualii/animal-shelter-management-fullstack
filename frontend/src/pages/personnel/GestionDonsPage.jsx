@@ -565,7 +565,31 @@ export default function GestionDonsPage() {
                       </span>
                       <input
                         type="file"
-                        accept="image}
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) {
+                            setFichierPhoto(e.target.files[0])
+                          }
+                        }}
+                      />
+                    </label>
+                    {(fichierPhoto || formData.photoUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFichierPhoto(null)
+                          setFormData({ ...formData, photoUrl: '' })
+                        }}
+                        className="p-2 text-[#BA1A1A] hover:bg-[#FDF1EC] rounded-xl transition-colors"
+                        title="Retirer la photo"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#F0E6E0]">
                 <button
                   type="button"

@@ -657,7 +657,53 @@ export default function GestionAnimauxPage() {
                   </label>
                   <input
                     type="file"
-                    accept="image}
+                    accept="image/*"
+                    onChange={(e) => setFichierPhoto(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] hover:file:bg-[#ebdcd5] cursor-pointer"
+                  />
+                  <input
+                    type="url"
+                    value={formDonnees.photoUrl}
+                    onChange={(e) => setFormDonnees({ ...formDonnees, photoUrl: e.target.value })}
+                    placeholder="Ou lien HTTPS vers l'image"
+                    className="mt-2 w-full px-4 py-2 text-xs bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl text-[#2b2118] placeholder-[#a6988f] focus:outline-none focus:ring-1 focus:ring-[#c65335]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
+                    Description &amp; comportement
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formDonnees.description}
+                    onChange={(e) => setFormDonnees({ ...formDonnees, description: e.target.value })}
+                    placeholder="Caractère, habitudes, entente..."
+                    className="w-full px-4 py-2.5 text-sm bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl text-[#2b2118] placeholder-[#a6988f] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
+                  <button
+                    type="button"
+                    onClick={() => setModalFormOuvert(false)}
+                    className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={actionEnCours}
+                    className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {actionEnCours ? 'Enregistrement...' : 'Enregistrer'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
       {animalASupprimer && (
         <div
           role="dialog"
