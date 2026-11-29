@@ -43,7 +43,6 @@ export default function GestionDemandesPage() {
   const [actionEnCours, setActionEnCours] = useState(null)
   const [demandeSelectionneeId, setDemandeSelectionneeId] = useState(null)
 
-  // Statistiques
   const stats = useMemo(() => {
     const enAttente = demandes.filter((d) => d.statut === 'EN_ATTENTE').length
     const traitees = demandes.filter((d) => d.statut !== 'EN_ATTENTE').length
@@ -61,7 +60,6 @@ export default function GestionDemandesPage() {
     [demandes]
   )
 
-  // Demande actuellement sélectionnée pour le panneau de détail (droite)
   const demandeSelectionnee = useMemo(() => {
     if (demandeSelectionneeId) {
       const trouvée = demandes.find((d) => d.id === demandeSelectionneeId)
@@ -96,12 +94,10 @@ export default function GestionDemandesPage() {
     }
   }
 
-  // Trouver l'animal associé à la demande
   const trouverAnimal = (animalId) => {
     return tousLesAnimaux.find((a) => a.id === animalId) || null
   }
 
-  // Données de l'animal et de l'adoptant pour la demande sélectionnée
   const animalSelectionne = demandeSelectionnee
     ? trouverAnimal(demandeSelectionnee.animalId)
     : null
@@ -132,8 +128,6 @@ export default function GestionDemandesPage() {
             />
           </div>
         )}
-
-        {/* Title & Header Area */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
@@ -144,10 +138,7 @@ export default function GestionDemandesPage() {
             </p>
           </div>
         </div>
-
-        {/* Statistics Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8 w-full">
-          {/* DEMANDES EN ATTENTE */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -166,8 +157,6 @@ export default function GestionDemandesPage() {
               </span>
             </div>
           </div>
-
-          {/* DEMANDES TRAITÉES */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -186,8 +175,6 @@ export default function GestionDemandesPage() {
               </span>
             </div>
           </div>
-
-          {/* ADOPTIONS ACCEPTÉES */}
           <div className="bg-white border border-[#F0E6E0] rounded-2xl p-5 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8D7B74]">
@@ -216,11 +203,9 @@ export default function GestionDemandesPage() {
             </span>
           </div>
         ) : (
-          /* MASTER-DETAIL 2-COLUMN VIEW */
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
-            {/* Left Column: Master List (lg:col-span-5) */}
             <div className="lg:col-span-5 flex flex-col gap-6">
-              {/* Section 1: Demandes en attente */}
               <section>
                 <h2 className="text-lg font-semibold text-[#342E2B] mb-3">
                   Demandes en attente
@@ -296,8 +281,6 @@ export default function GestionDemandesPage() {
                   </div>
                 )}
               </section>
-
-              {/* Section 2: Historique des demandes traitées */}
               <section>
                 <h2 className="text-lg font-semibold text-[#342E2B] mt-6 mb-3">
                   Historique des demandes traitées
@@ -374,13 +357,10 @@ export default function GestionDemandesPage() {
                 )}
               </section>
             </div>
-
-            {/* Right Column: Detail Panel (lg:col-span-7) */}
             <div className="lg:col-span-7 sticky top-24">
               <div className="bg-white rounded-2xl border border-[#F0E6E0] p-6 shadow-[0_1px_4px_rgba(52,46,43,0.04)] flex flex-col">
                 {demandeSelectionnee ? (
                   <>
-                    {/* Header with selected animal */}
                     <div className="flex items-center gap-4">
                       <img
                         src={imageAnimalSelectionne}
@@ -399,11 +379,7 @@ export default function GestionDemandesPage() {
                         </div>
                       </div>
                     </div>
-
-                    {/* Separator */}
                     <div className="border-b border-[#F0E6E0] my-5" />
-
-                    {/* Adopter profile info */}
                     <div className="mb-5">
                       <span className="block text-xs uppercase font-semibold text-[#8D7B74] tracking-wider mb-3">
                         Informations de l'adoptant
@@ -455,8 +431,6 @@ export default function GestionDemandesPage() {
                         </div>
                       </div>
                     </div>
-
-                    {/* Motivation quote box */}
                     <div className="mb-5">
                       <span className="block text-xs uppercase font-semibold text-[#8D7B74] tracking-wider mb-2">
                         Motif &amp; Cadre de vie déclaré
@@ -465,8 +439,6 @@ export default function GestionDemandesPage() {
                         « {demandeSelectionnee.motif || 'Aucun message de motivation précisé.'} »
                       </div>
                     </div>
-
-                    {/* Action buttons */}
                     {demandeSelectionnee.statut === 'EN_ATTENTE' ? (
                       <div className="pt-5 border-t border-[#F0E6E0] flex items-center gap-3">
                         <button

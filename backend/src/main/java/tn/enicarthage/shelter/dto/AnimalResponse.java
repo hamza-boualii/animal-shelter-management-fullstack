@@ -23,7 +23,6 @@ public class AnimalResponse {
     private StatutAnimal statut;
     private LocalDate dateArrivee;
 
-    // Champs médicaux synchronisés dérivés du dossier médical (source unique de vérité)
     private DossierMedicalPublicResponse dossierMedical;
     private Boolean sterilise;
     private String allergies;

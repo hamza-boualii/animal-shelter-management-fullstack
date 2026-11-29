@@ -106,10 +106,7 @@
 
   .carousel-track {
     --carousel-gap: 1.5rem;
-    /* Taille de carte plafonnée à 320px, réduite uniquement lorsque la hauteur
-       de l'écran ne permet pas d'afficher la carte entière sous la navbar.
-       (hauteur de carte = 75% de la largeur pour l'image + ~193px de contenu ;
-       442px ≈ navbar + contrôles + marges + bouton d'exploration) */
+
     --carousel-card-width: clamp(185px, calc((100svh - 442px) / 0.75), 320px);
     transform-style: preserve-3d;
     will-change: transform;

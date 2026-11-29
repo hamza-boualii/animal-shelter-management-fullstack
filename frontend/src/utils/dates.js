@@ -1,10 +1,7 @@
-/**
- * Utilitaires de formatage de dates conformes au guide du professeur.
- */
+
 export function formaterDate(valeur, options = { year: 'numeric', month: 'long', day: 'numeric' }) {
   if (!valeur) return '-'
 
-  // "2026-06-01 09:00:00" n'est pas un ISO valide pour tous les navigateurs.
   const chaine = String(valeur)
   const normalise = chaine.includes('T') ? chaine : chaine.replace(' ', 'T')
   const date = new Date(normalise)

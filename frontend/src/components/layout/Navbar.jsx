@@ -20,7 +20,6 @@ export default function Navbar() {
 
   return (
     <>
-      {/* 1. Barre supérieure d'informations du sanctuaire */}
       <div className="bg-brand-dark text-brand-cream/90 text-xs py-2 px-4 border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
           <div className="flex items-center space-x-3">
@@ -47,11 +46,8 @@ export default function Navbar() {
           </div>
         </div>
       </div>
-
-      {/* 2. Barre de navigation principale (flottante avec flou) */}
       <header className="sticky top-0 z-40 bg-brand-cream/95 backdrop-blur-md border-b border-brand-burnt/10 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Logo & Identité visuelle */}
           <Link
             to="/"
             className="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-brand-burnt rounded-xl"
@@ -75,8 +71,6 @@ export default function Navbar() {
               </span>
             </div>
           </Link>
-
-          {/* Liens de navigation bureau */}
           <nav aria-label="Navigation principale" className="hidden md:flex items-center space-x-7">
             <NavLink to="/" end className={lienClasses}>
               Accueil
@@ -87,8 +81,6 @@ export default function Navbar() {
             <a href="/#adoption-process" className="text-sm font-semibold text-brand-dark/80 hover:text-brand-burnt transition-colors">
               Comment ça marche
             </a>
-
-            {/* Liens spécifiques au personnel */}
             {estPersonnel && (
               <NavLink
                 to="/personnel"
@@ -107,8 +99,6 @@ export default function Navbar() {
               </NavLink>
             )}
           </nav>
-
-          {/* Actions utilisateur / Authentification */}
           <div className="hidden sm:flex items-center space-x-3">
             {estConnecte ? (
               <div className="flex items-center gap-3">
@@ -138,8 +128,6 @@ export default function Navbar() {
               </>
             )}
           </div>
-
-          {/* Bouton menu mobile */}
           <div className="md:hidden flex items-center">
             <button
               type="button"
@@ -157,8 +145,6 @@ export default function Navbar() {
             </button>
           </div>
         </div>
-
-        {/* Menu mobile déroulant */}
         {menuMobileOuvert && (
           <div className="md:hidden border-t border-brand-burnt/10 bg-brand-cream px-4 pt-3 pb-6 space-y-3">
             <NavLink

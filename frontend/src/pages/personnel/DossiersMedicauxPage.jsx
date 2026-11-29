@@ -16,14 +16,12 @@ export default function DossiersMedicauxPage() {
   const [notification, setNotification] = useState(null)
   const [actionEnCours, setActionEnCours] = useState(false)
 
-  // Modals state
   const [vueDossier, setVueDossier] = useState(null)
   const [modalCreation, setModalCreation] = useState(false)
   const [modalEdition, setModalEdition] = useState(null)
   const [dossierASupprimer, setDossierASupprimer] = useState(null)
   const [photoAgrandie, setPhotoAgrandie] = useState(null)
 
-  // Form states
   const [nouveauDossier, setNouveauDossier] = useState({
     animalId: '',
     sterilise: true,
@@ -45,14 +43,12 @@ export default function DossiersMedicauxPage() {
     documentUrls: '',
   })
 
-  // Fichiers à uploader
   const [fichiersDocuments, setFichiersDocuments] = useState([])
   const [fichiersPhotos, setFichiersPhotos] = useState([])
 
   const location = useLocation()
   const navigationTraiteeRef = useRef(null)
 
-  // Associer un animal à chaque dossier médical
   const dossiersEnrichis = useMemo(() => {
     return dossiers.map((d) => {
       const animal = tousLesAnimaux.find((a) => a.id === d.animalId)
@@ -71,7 +67,6 @@ export default function DossiersMedicauxPage() {
     })
   }, [dossiers, tousLesAnimaux])
 
-  // Ouvrir automatiquement un dossier ou pré-remplir la création si transmis par navigation (state ou URL)
   useEffect(() => {
     if (chargement) return
 
@@ -133,7 +128,6 @@ export default function DossiersMedicauxPage() {
     }
   }, [location.state, location.key, location.search, chargement, dossiersEnrichis])
 
-  // Dossier actuellement sélectionné pour la consultation (avec données enrichies à jour)
   const dossierAffiche = useMemo(() => {
     if (!vueDossier) return null
     return (
@@ -142,20 +136,17 @@ export default function DossiersMedicauxPage() {
     )
   }, [vueDossier, dossiersEnrichis])
 
-  // Pensionnaires sans dossier médical
   const animauxSansDossier = useMemo(() => {
     const idsAvecDossier = new Set(dossiers.map((d) => d.animalId))
     return tousLesAnimaux.filter((a) => !idsAvecDossier.has(a.id))
   }, [tousLesAnimaux, dossiers])
 
-  // Statistiques
   const stats = useMemo(() => {
     const total = dossiers.length
     const sansDossier = animauxSansDossier.length
     return { total, sansDossier }
   }, [dossiers, animauxSansDossier])
 
-  // Filtrage
   const dossiersFiltres = useMemo(() => {
     return dossiersEnrichis.filter((d) => {
       const q = recherche.toLowerCase().trim()
@@ -177,7 +168,6 @@ export default function DossiersMedicauxPage() {
     })
   }, [dossiersEnrichis, recherche, especeFiltre])
 
-  // Gestion upload helper
   const televerserFichiers = async (documents, photos) => {
     const docsUrls = []
     const imgUrls = []
@@ -203,7 +193,6 @@ export default function DossiersMedicauxPage() {
     return { docsUrls, imgUrls }
   }
 
-  // Création de dossier
   const soumettreCreation = async (e) => {
     e.preventDefault()
     if (!nouveauDossier.animalId) {
@@ -265,7 +254,6 @@ export default function DossiersMedicauxPage() {
     }
   }
 
-  // Édition de dossier
   const ouvrirEdition = (dossier) => {
     setModalEdition(dossier)
     setEditionDossier({
@@ -326,7 +314,7 @@ export default function DossiersMedicauxPage() {
         texte: `Le dossier médical de ${modalEdition.animal.nom} a été mis à jour.`,
       })
       setModalEdition(null)
-      // Si vueDossier était ouvert, actualiser la vue
+
       if (vueDossier && vueDossier.id === modalEdition.id) {
         setVueDossier({ ...vueDossier, ...payload })
       }
@@ -337,7 +325,6 @@ export default function DossiersMedicauxPage() {
     }
   }
 
-  // Suppression
   const confirmerSuppression = async () => {
     if (!dossierASupprimer) return
     setActionEnCours(true)
@@ -368,8 +355,6 @@ export default function DossiersMedicauxPage() {
             />
           </div>
         )}
-
-        {/* HEADER & HERO ACTION BAR */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
@@ -388,8 +373,6 @@ export default function DossiersMedicauxPage() {
             <span>Ajouter un dossier</span>
           </button>
         </div>
-
-        {/* STAT CARDS (2 cards) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8 w-full">
           <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
@@ -425,8 +408,6 @@ export default function DossiersMedicauxPage() {
             </div>
           </div>
         </div>
-
-        {/* SEARCH & FILTER TOOLBAR - Only visible if dossiers exist in database */}
         {!chargement && dossiers.length > 0 && (
           <div className="bg-white p-space-md rounded-2xl border border-[#F0E6E0] shadow-[0_1px_3px_rgba(52,46,43,0.04)] mb-space-lg flex flex-col md:flex-row md:items-center justify-between gap-space-md">
             <div className="relative flex-1 max-w-md">
@@ -481,8 +462,6 @@ export default function DossiersMedicauxPage() {
             </div>
           </div>
         )}
-
-        {/* MEDICAL RECORDS CONTAINER */}
         {chargement ? (
           <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
             <span className="material-symbols-outlined text-[32px] animate-spin text-[#C65335]">
@@ -493,7 +472,7 @@ export default function DossiersMedicauxPage() {
             </span>
           </div>
         ) : dossiers.length === 0 ? (
-          /* Case 1: No medical records exist in the database */
+
           <div className="bg-white rounded-3xl p-space-xl text-center shadow-[0_1px_3px_rgba(52,46,43,0.04)] my-space-lg border border-[#F0E6E0]">
             <div className="w-14 h-14 mx-auto rounded-full bg-[#FAF3EE] flex items-center justify-center text-[#8D7B74] mb-space-sm">
               <span className="material-symbols-outlined text-[28px]">medical_services</span>
@@ -506,7 +485,7 @@ export default function DossiersMedicauxPage() {
             </p>
           </div>
         ) : dossiersFiltres.length === 0 ? (
-          /* Case 2: Medical records exist, but search/filter has no match */
+
           <div className="bg-white rounded-3xl p-space-xl text-center shadow-[0_1px_3px_rgba(52,46,43,0.04)] my-space-lg border border-[#F0E6E0]">
             <div className="w-14 h-14 mx-auto rounded-full bg-[#FAF3EE] flex items-center justify-center text-[#8D7B74] mb-space-sm">
               <span className="material-symbols-outlined text-[28px]">search_off</span>
@@ -549,7 +528,6 @@ export default function DossiersMedicauxPage() {
                   key={dossier.id}
                   className="medical-card group bg-white rounded-2xl p-space-md shadow-[0_1px_3px_rgba(52,46,43,0.04)] hover:shadow-[0_8px_20px_rgba(52,46,43,0.06)] border border-[#F0E6E0] transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-space-md"
                 >
-                  {/* Identity */}
                   <div className="flex items-center gap-space-md min-w-[260px]">
                     <div className="relative w-14 h-14 rounded-2xl overflow-hidden shadow-sm flex-shrink-0 bg-[#F7ECE7]">
                       <img
@@ -572,10 +550,7 @@ export default function DossiersMedicauxPage() {
                       </span>
                     </div>
                   </div>
-
-                  {/* Highlights Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md flex-1 lg:px-space-md">
-                    {/* Sterilisation */}
                     <div className="flex flex-col justify-center">
                       <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
                         Stérilisation
@@ -595,8 +570,6 @@ export default function DossiersMedicauxPage() {
                         </span>
                       </div>
                     </div>
-
-                    {/* Vaccines */}
                     <div className="flex flex-col justify-center">
                       <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
                         Vaccins reçus
@@ -610,8 +583,6 @@ export default function DossiersMedicauxPage() {
                         </span>
                       </div>
                     </div>
-
-                    {/* Allergies */}
                     <div className="flex flex-col justify-center">
                       <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
                         Allergies / Vigilance
@@ -630,8 +601,6 @@ export default function DossiersMedicauxPage() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Actions */}
                   <div className="flex items-center justify-end gap-1 flex-shrink-0 pt-space-xs lg:pt-0">
                     <button
                       type="button"
@@ -664,8 +633,6 @@ export default function DossiersMedicauxPage() {
           </div>
         )}
       </div>
-
-      {/* MODAL 1: CONSULTATION DU DOSSIER COMPLET (VIEW MODAL) */}
       {dossierAffiche && (
         <div
           role="dialog"
@@ -695,7 +662,6 @@ export default function DossiersMedicauxPage() {
             </div>
 
             <div className="p-space-lg max-h-[calc(100vh-10rem)] overflow-y-auto space-y-space-lg">
-              {/* Identity Header */}
               <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FFF8F5] border border-[#EADCD4]">
                 <img
                   src={
@@ -715,8 +681,6 @@ export default function DossiersMedicauxPage() {
                   </p>
                 </div>
               </div>
-
-              {/* Grid 2 col */}
               <div className="grid grid-cols-2 gap-space-sm">
                 <div className="bg-[#FDF1EC] p-space-md rounded-2xl">
                   <span className="block font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
@@ -747,8 +711,6 @@ export default function DossiersMedicauxPage() {
                   </span>
                 </div>
               </div>
-
-              {/* Treatments */}
               <div>
                 <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
                   Traitements &amp; Soins en cours
@@ -757,8 +719,6 @@ export default function DossiersMedicauxPage() {
                   {dossierAffiche.traitementsEnCours || 'Aucun traitement actif prescrit actuellement.'}
                 </div>
               </div>
-
-              {/* Observations */}
               <div>
                 <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
                   Observations médicales &amp; Évolution
@@ -767,8 +727,6 @@ export default function DossiersMedicauxPage() {
                   {dossierAffiche.description || dossierAffiche.observations || 'Bilan de santé régulier du sanctuaire.'}
                 </div>
               </div>
-
-              {/* Documents Médicaux */}
               {dossierAffiche.documentUrls && (
                 <div>
                   <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
@@ -793,8 +751,6 @@ export default function DossiersMedicauxPage() {
                   </div>
                 </div>
               )}
-
-              {/* Photos Médicales */}
               {dossierAffiche.photoUrls && (
                 <div>
                   <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
@@ -834,8 +790,6 @@ export default function DossiersMedicauxPage() {
           </div>
         </div>
       )}
-
-      {/* MODAL 2: CRÉER UN DOSSIER MÉDICAL */}
       {modalCreation && (
         <div
           role="dialog"
@@ -991,34 +945,7 @@ export default function DossiersMedicauxPage() {
                 <input
                   type="file"
                   multiple
-                  accept="image/*"
-                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
-                <button
-                  type="button"
-                  onClick={() => setModalCreation(false)}
-                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionEnCours}
-                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {actionEnCours ? 'Création en cours...' : 'Créer le dossier'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: MODIFIER LE DOSSIER MÉDICAL */}
+                  accept="image}
       {modalEdition && (
         <div
           role="dialog"
@@ -1162,34 +1089,7 @@ export default function DossiersMedicauxPage() {
                 <input
                   type="file"
                   multiple
-                  accept="image/*"
-                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
-                <button
-                  type="button"
-                  onClick={() => setModalEdition(null)}
-                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionEnCours}
-                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {actionEnCours ? 'Enregistrement...' : 'Enregistrer les modifications'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 4: CONFIRMATION DE SUPPRESSION */}
+                  accept="image}
       {dossierASupprimer && (
         <div
           role="dialog"
@@ -1241,8 +1141,6 @@ export default function DossiersMedicauxPage() {
           </div>
         </div>
       )}
-
-      {/* LIGHTBOX PHOTO MODAL */}
       {photoAgrandie && (
         <div
           role="dialog"

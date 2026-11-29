@@ -83,8 +83,7 @@ public class DemandeAdoptionService {
         demandeDAO.updateStatut(id, request.getStatut());
         demande.setStatut(request.getStatut());
 
-        // La décision d'adoption est tracée dans le dossier de candidature.
-        // Le statut de l'animal reste géré séparément par l'équipe du refuge.
+
         return toResponse(demande);
     }
 

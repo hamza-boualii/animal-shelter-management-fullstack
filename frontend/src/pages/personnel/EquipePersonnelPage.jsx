@@ -24,13 +24,12 @@ export default function EquipePersonnelPage() {
         })
       }
     } catch {
-      // Fallback
+
     }
   }, [])
 
   return (
     <div className="space-y-8">
-      {/* EN-TÊTE OPÉRATIONNEL */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-brand-dark tracking-tight">
           Équipe &amp; Sécurité du Sanctuaire
@@ -41,7 +40,6 @@ export default function EquipePersonnelPage() {
       </div>
 
       <div ref={contentRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Volet profil du soignant connecté */}
         <div className="lg:col-span-5 bg-white p-7 sm:p-8 rounded-3xl border border-brand-burnt/15 shadow-[0_8px_30px_rgba(52,46,43,0.04)] space-y-6">
           <div className="flex items-center gap-4 border-b border-brand-stone/50 pb-5">
             <div className="w-14 h-14 rounded-2xl bg-brand-burnt flex items-center justify-center text-white shadow-warm-sm shrink-0">
@@ -78,8 +76,6 @@ export default function EquipePersonnelPage() {
             </div>
           </div>
         </div>
-
-        {/* Volet documentation de gouvernance & architecture backend */}
         <div className="lg:col-span-7 bg-white p-7 sm:p-8 rounded-3xl border border-brand-burnt/15 shadow-[0_8px_30px_rgba(52,46,43,0.04)] space-y-6">
           <div className="border-b border-brand-stone/50 pb-4">
             <h2 className="text-lg sm:text-xl font-extrabold text-brand-dark flex items-center gap-2.5">

@@ -1,7 +1,4 @@
-/**
- * Client HTTP central de l'application (unique porte vers le backend).
- * Conforme à la section 5.4 du guide du professeur.
- */
+
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -28,8 +25,8 @@ async function requete(path, options = {}) {
         }
       }
     }
-  } catch {
-    // Ignorer si localStorage n'est pas accessible
+  } catch {}
+
   }
 
   const reponse = await fetch(`${API_URL}${path}`, {
@@ -37,7 +34,6 @@ async function requete(path, options = {}) {
     headers: headersFinaux,
   })
 
-  // Un DELETE réussi ou réponse vide renvoie 204 : pas de corps à lire
   if (reponse.status === 204) {
     return null
   }
@@ -47,7 +43,7 @@ async function requete(path, options = {}) {
   if (texte) {
     try {
       donnees = JSON.parse(texte)
-    } catch {
+    } catch {}
       donnees = null
     }
   }

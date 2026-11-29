@@ -10,7 +10,7 @@ export default function PersonnelLayout() {
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem('sidebar-collapsed') === 'true'
-    } catch {
+    } catch {}
       return false
     }
   })
@@ -23,8 +23,8 @@ export default function PersonnelLayout() {
       } else {
         document.documentElement.classList.remove('sidebar-collapsed')
       }
-    } catch {
-      // ignore storage errors
+    } catch {}
+
     }
   }, [collapsed])
 
@@ -93,7 +93,6 @@ export default function PersonnelLayout() {
 
   return (
     <div className="bg-[#FFF5EF] min-h-screen font-sans text-on-surface antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
-      {/* SIDEBAR FIXE */}
       <aside
         id="app-sidebar"
         className={`antialiased font-['Plus_Jakarta_Sans',sans-serif] text-[15px] leading-[24px] font-normal fixed left-0 top-0 bottom-0 h-full bg-[#FFF8F5] border-r border-[#E8DFD8] z-40 flex flex-col justify-between transition-all duration-200 ease-in-out shadow-[0_1px_8px_rgba(52,46,43,0.03)] ${
@@ -101,7 +100,6 @@ export default function PersonnelLayout() {
         }`}
       >
         <div className="flex flex-col h-full overflow-hidden">
-          {/* Logo Brand Header */}
           <div className="px-space-md pt-space-md pb-space-sm flex items-center justify-between">
             {!collapsed ? (
               <div className="sidebar-expanded-content flex items-center gap-space-sm min-w-0">
@@ -127,8 +125,6 @@ export default function PersonnelLayout() {
               </div>
             )}
           </div>
-
-          {/* Bouton Nouvelle conversation */}
           <div className="px-space-md py-space-sm">
             <button
               onClick={() => navigate('/personnel', { state: { reset: true, timestamp: Date.now() } })}
@@ -146,8 +142,6 @@ export default function PersonnelLayout() {
               )}
             </button>
           </div>
-
-          {/* Navigation Links */}
           <div className="px-space-sm pt-space-xs">
             <nav className="flex flex-col gap-1">
               {navItems.map((item) => (
@@ -176,8 +170,6 @@ export default function PersonnelLayout() {
               ))}
             </nav>
           </div>
-
-          {/* Section Conversations Récentes (masquée si collapsed) */}
           {!collapsed && (
             <div className="sidebar-expanded-content flex-1 overflow-y-auto px-space-md pb-space-sm pt-space-xl">
               <div className="flex items-center justify-between pb-space-xs px-space-xs mb-space-xs">
@@ -204,8 +196,6 @@ export default function PersonnelLayout() {
               </div>
             </div>
           )}
-
-          {/* Carte Utilisateur en bas */}
           <div className="mt-auto p-space-sm bg-surface-container-high/40 border border-[#ebdcd5] rounded-2xl m-space-sm shadow-[0_1px_3px_rgba(52,46,43,0.03)]">
             {!collapsed ? (
               <div className="sidebar-expanded-content flex items-center justify-between gap-space-xs">
@@ -249,15 +239,12 @@ export default function PersonnelLayout() {
           </div>
         </div>
       </aside>
-
-      {/* ENVELOPPE DE MISE EN PAGE PRINCIPALE */}
       <div
         id="main-layout-wrapper"
         className={`bg-[#FFF5EF] transition-all duration-200 ease-in-out min-h-screen flex flex-col ${
           collapsed ? 'pl-[4.5rem]' : 'pl-64'
         }`}
       >
-        {/* HEADER TOP FIXE */}
         <header
           id="main-header"
           className={`fixed top-0 right-0 h-16 bg-[#FFF5EF]/95 backdrop-blur-md shadow-[0_1px_8px_rgba(52,46,43,0.03)] border-b border-[#F0E6E0] z-30 transition-all duration-200 ease-in-out ${
@@ -288,8 +275,6 @@ export default function PersonnelLayout() {
             </Link>
           </div>
         </header>
-
-        {/* CONTENU PRINCIPAL DE LA PAGE */}
         <div className="flex-1 flex flex-col">
           <Outlet />
         </div>

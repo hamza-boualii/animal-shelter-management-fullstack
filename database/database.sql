@@ -95,7 +95,7 @@ CREATE TABLE don (
         FOREIGN KEY (personnel_id) REFERENCES personnel(id)
 );
 
--- 3. Comptes du personnel
+
 INSERT INTO personnel (username, email, mot_de_passe) VALUES
 ('admin', 'admin@shelter.tn', 'personnel123'),
 ('soignant', 'soignant@shelter.tn', 'personnel123');

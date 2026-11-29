@@ -5,8 +5,6 @@ import AnimalPhoto from '../animals/AnimalPhoto'
 import Bouton from '../ui/Bouton'
 import MascotCameo from '../ui/MascotCameo'
 
-// Hauteur de la barre de navigation épinglée (h-20) : la scène du carrousel
-// se cale juste en dessous pour ne jamais passer sous le menu.
 const HAUTEUR_NAVBAR = 80
 
 export default function FeaturedCarousel({ animaux = [] }) {
@@ -21,10 +19,6 @@ export default function FeaturedCarousel({ animaux = [] }) {
 
   const total = displayAnimals.length
 
-  // Position de défilement à laquelle la scène commence à être épinglée, et
-  // distance parcourue pendant qu'elle le reste. On repère la scène via le bas
-  // de l'en-tête (dans le flux normal) : l'en-tête peut ainsi défiler
-  // normalement sans consommer la progression du carrousel.
   const mesurerZoneEpinglee = useCallback(() => {
     const section = containerRef.current
     const entete = headerRef.current
@@ -32,9 +26,7 @@ export default function FeaturedCarousel({ animaux = [] }) {
     if (!section || !entete || !scene) return null
 
     const positionSection = section.getBoundingClientRect().top + window.scrollY
-    // La scène est le frère suivant de l'en-tête : on utilise le bas de
-    // l'en-tête (dans le flux normal) comme position statique de la scène.
-    // `scene.offsetTop` serait faussé dès que l'élément sticky est décalé.
+
     const positionScene = entete.getBoundingClientRect().bottom + window.scrollY
 
     const hauteurDefilement = section.offsetHeight - (positionScene - positionSection) - scene.offsetHeight
@@ -46,12 +38,10 @@ export default function FeaturedCarousel({ animaux = [] }) {
     }
   }, [])
 
-  // Synchronisation du défilement vertical avec la translation horizontale et la 3D
   const gererScroll = useCallback(() => {
     const zone = mesurerZoneEpinglee()
     if (!zone) return
 
-    // Progrès relatif entre 0 et 1 pendant que la scène est épinglée
     const brut = (window.scrollY - zone.debut) / zone.hauteurDefilement
     const progress = Math.min(Math.max(brut, 0), 1)
 
@@ -63,7 +53,7 @@ export default function FeaturedCarousel({ animaux = [] }) {
   useEffect(() => {
     window.addEventListener('scroll', gererScroll, { passive: true })
     window.addEventListener('resize', gererScroll)
-    // Calcul initial différé d'une frame : évite un setState synchrone dans l'effet
+
     const frame = window.requestAnimationFrame(gererScroll)
     return () => {
       window.cancelAnimationFrame(frame)
@@ -87,7 +77,6 @@ export default function FeaturedCarousel({ animaux = [] }) {
     )
   }
 
-  // Déplacement via flèches : fait défiler la page jusqu'au cran correspondant
   const naviguerVers = (nouvelIndex) => {
     const zone = mesurerZoneEpinglee()
     if (!zone) return
@@ -109,10 +98,7 @@ export default function FeaturedCarousel({ animaux = [] }) {
       id="featured-animals"
       data-purpose="featured-animals-showcase"
     >
-      {/* En-tête de section — dans le flux normal pour laisser toute la place
-          aux cartes dans la scène épinglée ci-dessous */}
       <div ref={headerRef} className="relative">
-        {/* Filigrane d'arrière-plan */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-64 overflow-hidden select-none opacity-20">
           <span className="text-watermark absolute top-6 right-0 font-extrabold text-brand-peach/40 uppercase">
             SANCTUARY
@@ -136,15 +122,10 @@ export default function FeaturedCarousel({ animaux = [] }) {
           </div>
         </div>
       </div>
-
-      {/* Conteneur épinglé (Sticky) pendant la progression du scroll.
-          Sa hauteur est exactement celle disponible sous la navbar : les
-          cartes et le bouton d'exploration y sont toujours entièrement visibles. */}
       <div
         ref={stageRef}
         className="sticky top-20 h-[calc(100svh-5rem)] w-full flex flex-col justify-center"
       >
-        {/* Contrôles de navigation — conservés dans la scène épinglée */}
         <div className="mx-auto mb-2 flex w-full max-w-7xl items-center justify-end gap-3 px-4 sm:px-6 lg:px-8">
           <div className="text-xs font-bold text-brand-dark/70 bg-brand-cream px-3 py-1.5 rounded-full border border-brand-burnt/15">
             {activeIndex + 1} / {total}
@@ -176,8 +157,6 @@ export default function FeaturedCarousel({ animaux = [] }) {
             </button>
           </div>
         </div>
-
-        {/* Piste 3D animée au scroll */}
         <div className="carousel-perspective relative w-full overflow-hidden py-6">
           <div
             ref={trackRef}
@@ -248,8 +227,6 @@ export default function FeaturedCarousel({ animaux = [] }) {
             })}
           </div>
         </div>
-
-        {/* Bouton d'exploration et mascotte */}
         <div className="mt-2 text-center flex flex-col sm:flex-row items-center justify-center gap-4">
           <Link to="/animaux">
             <Bouton variant="primary" size="md">

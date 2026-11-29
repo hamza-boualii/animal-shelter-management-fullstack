@@ -135,15 +135,14 @@ public class Router {
         }
     }
 
-    // ---------------------------------------------------------
-    // Animaux
-    // GET    /animaux
-    // GET    /animaux/{id}
-    // GET    /animaux/{id}/dossier-medical (public summary)
-    // POST   /animaux
-    // PUT    /animaux/{id}
-    // DELETE /animaux/{id}
-    // ---------------------------------------------------------
+
+
+
+
+
+
+
+
     private Reponse routesAnimaux(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         if (segments.length == 2) {
@@ -200,10 +199,9 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Adoptants
-    // POST /adoptants
-    // ---------------------------------------------------------
+
+
+
     private Reponse routesAdoptants(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         if (segments.length == 2) {
@@ -221,11 +219,10 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Authentification
-    // POST /auth/adoptants/login
-    // POST /auth/personnels/login
-    // ---------------------------------------------------------
+
+
+
+
     private Reponse routesAuth(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         if (segments.length == 4 && "login".equals(segments[3])) {
@@ -247,13 +244,12 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Demandes d'adoption
-    // GET  /demandes
-    // GET  /demandes/{id}
-    // POST /demandes
-    // PUT  /demandes/{id}
-    // ---------------------------------------------------------
+
+
+
+
+
+
     private Reponse routesDemandes(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         if (segments.length == 2) {
@@ -289,14 +285,13 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Dossiers medicaux (Réservé au Personnel)
-    // GET    /dossiers-medicaux
-    // GET    /dossiers-medicaux/{id}
-    // POST   /dossiers-medicaux
-    // PUT    /dossiers-medicaux/{id}
-    // DELETE /dossiers-medicaux/{id}
-    // ---------------------------------------------------------
+
+
+
+
+
+
+
     private Reponse routesDossiersMedicaux(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         verifierPersonnel(exchange);
@@ -337,14 +332,13 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Dons
-    // GET    /dons
-    // GET    /dons/{id}
-    // POST   /dons
-    // PUT    /dons/{id}
-    // DELETE /dons/{id}
-    // ---------------------------------------------------------
+
+
+
+
+
+
+
     private Reponse routesDons(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         if (segments.length == 2) {
@@ -381,11 +375,10 @@ public class Router {
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
     }
 
-    // ---------------------------------------------------------
-    // Assistant Rafiq (passerelle Ollama locale)
-    // GET  /assistant/status
-    // POST /assistant/chat
-    // ---------------------------------------------------------
+
+
+
+
     private Reponse routesAssistant(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
         verifierPersonnel(exchange);
