@@ -1,59 +1,61 @@
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
+function lireSession() {
+  try {
+    const raw = localStorage.getItem('rafiq_session');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
-const API_URL = import.meta.env.VITE_API_URL ?? '/api'
+function analyserReponse(texte) {
+  if (!texte) return null;
+  try {
+    return JSON.parse(texte);
+  } catch {
+    return null;
+  }
+}
 
 async function requete(path, options = {}) {
-  const { headers = {}, ...reste } = options
+  const { headers = {}, ...reste } = options;
 
-  const headersFinaux = { ...headers }
+  const headersFinaux = { ...headers };
   if (reste.body instanceof FormData) {
-    delete headersFinaux['Content-Type']
+    delete headersFinaux['Content-Type'];
   } else if (!headersFinaux['Content-Type']) {
-    headersFinaux['Content-Type'] = 'application/json'
+    headersFinaux['Content-Type'] = 'application/json';
   }
 
-  try {
-    const raw = localStorage.getItem('rafiq_session')
-    if (raw) {
-      const user = JSON.parse(raw)
-      if (user?.role === 'PERSONNEL' && user?.id) {
-        if (!headersFinaux['X-Personnel-Id']) {
-          headersFinaux['X-Personnel-Id'] = String(user.id)
-        }
-        if (!headersFinaux['X-User-Role']) {
-          headersFinaux['X-User-Role'] = 'PERSONNEL'
-        }
-      }
+  const user = lireSession();
+  if (user?.role === 'PERSONNEL' && user?.id) {
+    if (!headersFinaux['X-Personnel-Id']) {
+      headersFinaux['X-Personnel-Id'] = String(user.id);
     }
-  } catch {}
-
+    if (!headersFinaux['X-User-Role']) {
+      headersFinaux['X-User-Role'] = 'PERSONNEL';
+    }
   }
 
   const reponse = await fetch(`${API_URL}${path}`, {
     ...reste,
     headers: headersFinaux,
-  })
+  });
 
   if (reponse.status === 204) {
-    return null
+    return null;
   }
 
-  const texte = await reponse.text()
-  let donnees = null
-  if (texte) {
-    try {
-      donnees = JSON.parse(texte)
-    } catch {}
-      donnees = null
-    }
-  }
+  const texte = await reponse.text();
+  const donnees = analyserReponse(texte);
 
   if (!reponse.ok) {
-    const message = donnees?.erreur ?? texte ?? `Erreur HTTP ${reponse.status}`
-    throw new Error(message)
+    const message = donnees?.erreur ?? texte ?? `Erreur HTTP ${reponse.status}`;
+    throw new Error(message);
   }
 
-  return donnees
+  return donnees;
 }
 
 export const api = {
@@ -65,4 +67,4 @@ export const api = {
   delete: (path, options) => requete(path, { ...options, method: 'DELETE' }),
   upload: (path, formData, options) =>
     requete(path, { ...options, method: 'POST', body: formData }),
-}
+};

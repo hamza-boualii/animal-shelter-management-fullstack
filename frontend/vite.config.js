@@ -5,6 +5,16 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { Scanner } from '@tailwindcss/oxide'
 
+function touchFallbackStyles(root) {
+  try {
+    const now = new Date()
+    fs.utimesSync(path.join(root, 'src/index.css'), now, now)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function tailwindSourceFallback() {
   let root = ''
   let needsFallback = false
@@ -89,12 +99,7 @@ function tailwindSourceFallback() {
 
       for (const cssModule of cssModules) server.moduleGraph.invalidateModule(cssModule)
 
-      try {
-        const now = new Date()
-        fs.utimesSync(path.join(root, 'src/index.css'), now, now)
-      } catch {
-
-      }
+      touchFallbackStyles(root)
 
       return [...new Set([...modules, ...cssModules])]
     },
