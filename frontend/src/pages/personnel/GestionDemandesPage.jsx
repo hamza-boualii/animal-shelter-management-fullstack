@@ -278,8 +278,10 @@ export default function GestionDemandesPage() {
                   onChangerStatut={changerStatut}
                 />
               ) : (
-                <div className="py-12 text-center text-[#8D7B74]">
-                  <p>Sélectionnez une demande pour voir les détails.</p>
+                <div className="bg-white rounded-2xl border border-[#F0E6E0] p-6 shadow-[0_1px_4px_rgba(52,46,43,0.04)] flex flex-col">
+                  <div className="py-12 text-center text-[#8D7B74]">
+                    <p>Sélectionnez une demande pour voir les détails.</p>
+                  </div>
                 </div>
               )}
             </div>

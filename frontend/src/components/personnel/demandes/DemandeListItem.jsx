@@ -35,7 +35,7 @@ export default function DemandeListItem({
             </span>
           </div>
           <p className="text-xs text-[#57423C] mt-1 truncate">
-            {nomAdoptant}
+            {nomAdoptant}{' '}
             <span className="text-[#8D7B74] font-normal">
               • {formaterDate(demande.dateDemande)}
             </span>
