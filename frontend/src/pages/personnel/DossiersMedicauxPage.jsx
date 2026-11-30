@@ -5,6 +5,16 @@ import { useAnimaux } from '../../hooks/useAnimaux'
 import { dossiersMedicauxApi } from '../../api/dossiersMedicauxApi'
 import { animauxApi } from '../../api/animauxApi'
 import Notification from '../../components/ui/Notification'
+import PageHeader from '../../components/shared/PageHeader'
+import StatCard from '../../components/shared/StatCard'
+import ChargementPage from '../../components/shared/ChargementPage'
+import DossierFilters from '../../components/personnel/dossiers-medicaux/DossierFilters'
+import MedicalDossierCard from '../../components/personnel/dossiers-medicaux/MedicalDossierCard'
+import DossierDetailModal from '../../components/personnel/dossiers-medicaux/DossierDetailModal'
+import DossierCreationModal from '../../components/personnel/dossiers-medicaux/DossierCreationModal'
+import DossierEditionModal from '../../components/personnel/dossiers-medicaux/DossierEditionModal'
+import DossierDeleteModal from '../../components/personnel/dossiers-medicaux/DossierDeleteModal'
+import PhotoAgrandieModal from '../../components/personnel/dossiers-medicaux/PhotoAgrandieModal'
 
 export default function DossiersMedicauxPage() {
   const { dossiers, chargement, creerDossier, modifierDossier, supprimerDossier } =
@@ -355,122 +365,44 @@ export default function DossiersMedicauxPage() {
             />
           </div>
         )}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-[32px] font-bold text-[#342E2B] tracking-[-0.015em] mb-1 leading-tight">
-              Gestion des dossiers médicaux
-            </h1>
-            <p className="text-[15px] text-[#8D7B74] font-normal leading-relaxed">
-              Consultez, enregistrez et coordonnez le suivi clinique et vaccinal de vos pensionnaires au sanctuaire.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setModalCreation(true)}
-            className="bg-[#C65335] hover:bg-[#B44629] active:bg-[#9D3A20] text-white rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-all duration-200 inline-flex items-center gap-2 cursor-pointer flex-shrink-0 self-start md:self-center"
-          >
-            <span className="material-symbols-outlined text-[20px]">add</span>
-            <span>Ajouter un dossier</span>
-          </button>
-        </div>
+        <PageHeader
+          titre="Gestion des dossiers médicaux"
+          description="Consultez, enregistrez et coordonnez le suivi clinique et vaccinal de vos pensionnaires au sanctuaire."
+          action={
+            <button
+              type="button"
+              onClick={() => setModalCreation(true)}
+              className="bg-[#C65335] hover:bg-[#B44629] active:bg-[#9D3A20] text-white rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-all duration-200 inline-flex items-center gap-2 cursor-pointer flex-shrink-0 self-start md:self-center"
+            >
+              <span className="material-symbols-outlined text-[20px]">add</span>
+              <span>Ajouter un dossier</span>
+            </button>
+          }
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8 w-full">
-          <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-[#8D7B74]">
-                TOTAL DES DOSSIERS
-              </span>
-              <span className="text-[30px] font-bold leading-none mt-1.5 text-[#342E2B]">
-                {stats.total}
-              </span>
-              <span className="text-[12px] leading-4 text-[#8D7B74] mt-1.5 truncate">
-                Dossiers actifs répertoriés
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[#FBF5F2] border border-[#F1E6E1] flex items-center justify-center flex-shrink-0 ml-3 text-[#C65335]">
-              <span className="material-symbols-outlined text-[22px]">description</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#F0E6E0] rounded-2xl px-5 py-4 h-[112px] shadow-[0_1px_4px_rgba(52,46,43,0.04)] hover:shadow-[0_4px_12px_rgba(52,46,43,0.06)] transition-all duration-200 flex items-center justify-between">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-[#8D7B74]">
-                ANIMAUX SANS DOSSIER
-              </span>
-              <span className="text-[30px] font-bold leading-none mt-1.5 text-[#342E2B]">
-                {stats.sansDossier}
-              </span>
-              <span className="text-[12px] leading-4 text-[#8D7B74] mt-1.5 truncate">
-                Pensionnaires à régulariser
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[#FBF5F2] border border-[#F1E6E1] flex items-center justify-center flex-shrink-0 ml-3 text-[#C65335]">
-              <span className="material-symbols-outlined text-[22px]">close</span>
-            </div>
-          </div>
+          <StatCard
+            label="TOTAL DES DOSSIERS"
+            value={stats.total}
+            sublabel="Dossiers actifs répertoriés"
+            icon="description"
+          />
+          <StatCard
+            label="ANIMAUX SANS DOSSIER"
+            value={stats.sansDossier}
+            sublabel="Pensionnaires à régulariser"
+            icon="close"
+          />
         </div>
         {!chargement && dossiers.length > 0 && (
-          <div className="bg-white p-space-md rounded-2xl border border-[#F0E6E0] shadow-[0_1px_3px_rgba(52,46,43,0.04)] mb-space-lg flex flex-col md:flex-row md:items-center justify-between gap-space-md">
-            <div className="relative flex-1 max-w-md">
-              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-[#8D7B74]">
-                search
-              </span>
-              <input
-                type="text"
-                value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
-                placeholder="Rechercher par nom d'animal, race..."
-                className="w-full pl-10 pr-4 py-2 bg-[#FFF8F5] border border-[#EADCD4] text-[#342E2B] text-sm rounded-xl focus:bg-white focus:border-[#C65335] outline-none placeholder:text-[#8D7B74] transition-all"
-              />
-            </div>
-
-            <div className="flex items-center gap-space-md">
-              <div className="inline-flex p-1 bg-[#FDF1EC] rounded-xl gap-1">
-                <button
-                  type="button"
-                  onClick={() => setEspeceFiltre('all')}
-                  className={`px-space-md py-1.5 rounded-lg font-label-md text-label-md transition-all cursor-pointer ${
-                    especeFiltre === 'all'
-                      ? 'bg-[#c65335] text-white shadow-sm'
-                      : 'text-[#57423c] hover:bg-[#F7ECE7]'
-                  }`}
-                >
-                  Tous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEspeceFiltre('Chien')}
-                  className={`px-space-md py-1.5 rounded-lg font-label-md text-label-md transition-all cursor-pointer ${
-                    especeFiltre === 'Chien'
-                      ? 'bg-[#c65335] text-white shadow-sm'
-                      : 'text-[#57423c] hover:bg-[#F7ECE7]'
-                  }`}
-                >
-                  Chiens
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEspeceFiltre('Chat')}
-                  className={`px-space-md py-1.5 rounded-lg font-label-md text-label-md transition-all cursor-pointer ${
-                    especeFiltre === 'Chat'
-                      ? 'bg-[#c65335] text-white shadow-sm'
-                      : 'text-[#57423c] hover:bg-[#F7ECE7]'
-                  }`}
-                >
-                  Chats
-                </button>
-              </div>
-            </div>
-          </div>
+          <DossierFilters
+            recherche={recherche}
+            especeFiltre={especeFiltre}
+            onRechercheChange={setRecherche}
+            onEspeceChange={setEspeceFiltre}
+          />
         )}
         {chargement ? (
-          <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
-            <span className="material-symbols-outlined text-[32px] animate-spin text-[#C65335]">
-              progress_activity
-            </span>
-            <span className="text-sm font-medium text-[#8D7B74]">
-              Chargement des dossiers médicaux...
-            </span>
-          </div>
+          <ChargementPage message="Chargement des dossiers médicaux..." />
         ) : dossiers.length === 0 ? (
 
           <div className="bg-white rounded-3xl p-space-xl text-center shadow-[0_1px_3px_rgba(52,46,43,0.04)] my-space-lg border border-[#F0E6E0]">
@@ -499,730 +431,63 @@ export default function DossiersMedicauxPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-space-sm">
-            {dossiersFiltres.map((dossier) => {
-              const imageSrc =
-                dossier.animal.photoUrl ||
-                (dossier.animal.espece?.toLowerCase() === 'chat'
-                  ? 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=400&q=80'
-                  : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=400&q=80')
-
-              const ageAffiche =
-                typeof dossier.animal.age === 'number'
-                  ? `${dossier.animal.age} an${dossier.animal.age > 1 ? 's' : ''}`
-                  : dossier.animal.age || '—'
-
-              const steriliseStatut =
-                dossier.sterilise === true
-                  ? 'Stérilisé(e)'
-                  : dossier.sterilise === false
-                    ? 'Non stérilisé(e)'
-                    : 'Non précisé'
-
-              const hasAllergies =
-                dossier.allergies &&
-                dossier.allergies.trim().length > 0 &&
-                !dossier.allergies.toLowerCase().includes('aucune')
-
-              return (
-                <div
-                  key={dossier.id}
-                  className="medical-card group bg-white rounded-2xl p-space-md shadow-[0_1px_3px_rgba(52,46,43,0.04)] hover:shadow-[0_8px_20px_rgba(52,46,43,0.06)] border border-[#F0E6E0] transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-space-md"
-                >
-                  <div className="flex items-center gap-space-md min-w-[260px]">
-                    <div className="relative w-14 h-14 rounded-2xl overflow-hidden shadow-sm flex-shrink-0 bg-[#F7ECE7]">
-                      <img
-                        src={imageSrc}
-                        alt={dossier.animal.nom}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-2">
-                        <span className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                          {dossier.animal.nom}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-[#F1E6E1] text-[#57423c]">
-                          {ageAffiche}
-                        </span>
-                      </div>
-                      <span className="font-label-sm text-label-sm text-[#c65335] font-semibold uppercase tracking-wider">
-                        {dossier.animal.espece?.toUpperCase()} • {dossier.animal.race || 'MIXTE'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md flex-1 lg:px-space-md">
-                    <div className="flex flex-col justify-center">
-                      <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                        Stérilisation
-                      </span>
-                      <div>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-sm text-label-sm bg-[#F1E6E1] text-[#57423c] font-medium">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              dossier.sterilise === true
-                                ? 'bg-[#c65335]'
-                                : dossier.sterilise === false
-                                  ? 'bg-[#8D7B74]'
-                                  : 'bg-[#C2B5AF]'
-                            }`}
-                          />
-                          {steriliseStatut}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-col justify-center">
-                      <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                        Vaccins reçus
-                      </span>
-                      <div className="flex items-center gap-1.5 text-on-surface font-label-md text-label-md">
-                        <span className="material-symbols-outlined text-[16px] text-[#c65335]">
-                          verified
-                        </span>
-                        <span className="truncate">
-                          {dossier.vaccins || dossier.vaccinations || 'À jour'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-col justify-center">
-                      <span className="font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                        Allergies / Vigilance
-                      </span>
-                      <div
-                        className={`flex items-center gap-1.5 font-label-md text-label-md truncate ${
-                          hasAllergies ? 'text-[#c65335]' : 'text-[#57423c]'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]">
-                          {hasAllergies ? 'warning' : 'shield'}
-                        </span>
-                        <span className="truncate">
-                          {dossier.allergies || 'Aucune connue'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-end gap-1 flex-shrink-0 pt-space-xs lg:pt-0">
-                    <button
-                      type="button"
-                      onClick={() => setVueDossier(dossier)}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center text-[#57423c] hover:bg-[#F7ECE7] hover:text-[#c65335] transition-colors cursor-pointer"
-                      title="Consulter le dossier complet"
-                    >
-                      <span className="material-symbols-outlined text-[20px]">visibility</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => ouvrirEdition(dossier)}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center text-[#57423c] hover:bg-[#F7ECE7] hover:text-[#c65335] transition-colors cursor-pointer"
-                      title="Modifier le dossier"
-                    >
-                      <span className="material-symbols-outlined text-[20px]">edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDossierASupprimer(dossier)}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center text-[#57423c] hover:bg-red-50 hover:text-[#ba1a1a] transition-colors cursor-pointer"
-                      title="Supprimer le dossier"
-                    >
-                      <span className="material-symbols-outlined text-[20px]">delete</span>
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+            {dossiersFiltres.map((dossier) => (
+              <MedicalDossierCard
+                key={dossier.id}
+                dossier={dossier}
+                onVoir={setVueDossier}
+                onEdit={ouvrirEdition}
+                onDelete={setDossierASupprimer}
+              />
+            ))}
           </div>
         )}
       </div>
       {dossierAffiche && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
-        >
-          <div
-            className="fixed inset-0 bg-[#1f1610]/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setVueDossier(null)}
-          />
-          <div className="relative bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all w-full max-w-2xl border border-[#ebdcd5] z-10">
-            <div className="px-6 py-4 bg-[#fdfaf8] border-b border-[#ebdcd5] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xl font-bold text-[#2b2118]">Dossier médical</h3>
-                <span className="text-[#786b62]">—</span>
-                <span className="font-label-md text-label-md text-[#2b2118] font-semibold">
-                  {dossierAffiche.animal.nom}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVueDossier(null)}
-                className="w-9 h-9 rounded-full bg-[#fdfaf8] hover:bg-[#f6eee9] text-[#786b62] hover:text-[#2b2118] flex items-center justify-center transition-colors text-lg font-medium cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            <div className="p-space-lg max-h-[calc(100vh-10rem)] overflow-y-auto space-y-space-lg">
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FFF8F5] border border-[#EADCD4]">
-                <img
-                  src={
-                    dossierAffiche.animal.photoUrl ||
-                    'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=400&q=80'
-                  }
-                  alt={dossierAffiche.animal.nom}
-                  className="w-16 h-16 rounded-2xl object-cover border border-[#E8DFD8]"
-                />
-                <div>
-                  <h4 className="text-lg font-bold text-[#2b2118]">{dossierAffiche.animal.nom}</h4>
-                  <p className="text-xs text-[#C65335] font-semibold uppercase tracking-wider">
-                    {dossierAffiche.animal.espece} • {dossierAffiche.animal.race || 'Mixte'} • {dossierAffiche.animal.age || 'Âge non précisé'}
-                  </p>
-                  <p className="text-xs text-[#786b62] mt-0.5">
-                    Poids : {dossierAffiche.animal.poids ? `${dossierAffiche.animal.poids} kg` : 'Non renseigné'}
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-space-sm">
-                <div className="bg-[#FDF1EC] p-space-md rounded-2xl">
-                  <span className="block font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                    Stérilisation
-                  </span>
-                  <span className="font-label-md text-label-md text-on-surface font-bold">
-                    {dossierAffiche.sterilise === true
-                      ? 'Stérilisé(e)'
-                      : dossierAffiche.sterilise === false
-                        ? 'Non stérilisé(e)'
-                        : 'Information non précisée'}
-                  </span>
-                </div>
-                <div className="bg-[#FDF1EC] p-space-md rounded-2xl">
-                  <span className="block font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                    Vaccins reçus
-                  </span>
-                  <span className="font-label-md text-label-md text-on-surface font-bold">
-                    {dossierAffiche.vaccins || dossierAffiche.vaccinations || 'À jour'}
-                  </span>
-                </div>
-                <div className="bg-[#FDF1EC] p-space-md rounded-2xl col-span-2">
-                  <span className="block font-label-sm text-label-sm text-[#8D7B74] uppercase tracking-wider mb-1">
-                    Allergies &amp; Restrictions
-                  </span>
-                  <span className="font-body-sm text-body-sm text-on-surface">
-                    {dossierAffiche.allergies || 'Aucune connue'}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
-                  Traitements &amp; Soins en cours
-                </span>
-                <div className="bg-[#FDF1EC] p-space-md rounded-2xl font-body-sm text-body-sm text-on-surface leading-relaxed">
-                  {dossierAffiche.traitementsEnCours || 'Aucun traitement actif prescrit actuellement.'}
-                </div>
-              </div>
-              <div>
-                <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
-                  Observations médicales &amp; Évolution
-                </span>
-                <div className="bg-[#FDF1EC] p-space-md rounded-2xl font-body-sm text-body-sm text-on-surface leading-relaxed">
-                  {dossierAffiche.description || dossierAffiche.observations || 'Bilan de santé régulier du sanctuaire.'}
-                </div>
-              </div>
-              {dossierAffiche.documentUrls && (
-                <div>
-                  <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
-                    Documents médicaux
-                  </span>
-                  <div className="space-y-2">
-                    {dossierAffiche.documentUrls.split('\n').filter(Boolean).map((doc, idx) => (
-                      <a
-                        key={idx}
-                        href={doc.startsWith('http') ? doc : `/api${doc}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 p-2.5 bg-[#FFF8F5] rounded-xl border border-[#EADCD4] text-xs font-medium text-[#2b2118] hover:text-[#C65335] transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-[18px] text-[#C65335]">
-                          description
-                        </span>
-                        <span className="truncate flex-1">{doc.split('/').pop() || `Document #${idx + 1}`}</span>
-                        <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {dossierAffiche.photoUrls && (
-                <div>
-                  <span className="block font-label-sm text-label-sm text-[#c65335] font-bold uppercase tracking-wider mb-2">
-                    Photos médicales
-                  </span>
-                  <div className="grid grid-cols-4 gap-3">
-                    {dossierAffiche.photoUrls.split('\n').filter(Boolean).map((img, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setPhotoAgrandie(img)}
-                        className="aspect-square rounded-xl overflow-hidden border border-[#EADCD4] hover:opacity-90 transition cursor-pointer"
-                      >
-                        <img
-                          src={img.startsWith('http') ? img : `/api${img}`}
-                          alt="Photo médicale"
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="px-6 py-4 bg-[#fdfaf8] border-t border-[#ebdcd5] flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  ouvrirEdition(dossierAffiche)
-                }}
-                className="rounded-xl px-5 py-2 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer"
-              >
-                Modifier
-              </button>
-            </div>
-          </div>
-        </div>
+        <DossierDetailModal
+          dossier={dossierAffiche}
+          onClose={() => setVueDossier(null)}
+          onEdit={ouvrirEdition}
+          onPhotoAgrandie={setPhotoAgrandie}
+        />
       )}
       {modalCreation && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
-        >
-          <div
-            className="fixed inset-0 bg-[#1f1610]/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setModalCreation(false)}
-          />
-          <div className="relative bg-white rounded-3xl text-left overflow-hidden shadow-2xl border border-[#ebdcd5] transform transition-all w-full max-w-xl z-10">
-            <div className="px-6 py-4 bg-[#fdfaf8] border-b border-[#ebdcd5] flex items-center justify-between">
-              <h3 className="text-xl font-bold text-[#2b2118]">Créer un dossier médical</h3>
-              <button
-                type="button"
-                onClick={() => setModalCreation(false)}
-                className="w-9 h-9 rounded-full bg-[#fdfaf8] hover:bg-[#f6eee9] text-[#786b62] hover:text-[#2b2118] flex items-center justify-center transition-colors text-lg font-medium cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            <form onSubmit={soumettreCreation} className="p-6 space-y-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Animal concerné <span className="text-[#c65335]">*</span>
-                </label>
-                <select
-                  required
-                  value={nouveauDossier.animalId}
-                  onChange={(e) => setNouveauDossier({ ...nouveauDossier, animalId: e.target.value })}
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                >
-                  <option value="" disabled>Sélectionner un pensionnaire sans dossier...</option>
-                  {animauxSansDossier.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.nom} ({a.espece} - {a.race || 'Mixte'}, {a.age || 'Âge non précisé'})
-                    </option>
-                  ))}
-                </select>
-                <p className="font-label-sm text-label-sm text-[#786b62] mt-1">
-                  Seuls les pensionnaires sans dossier clinique actif sont listés.
-                </p>
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Stérilisation <span className="text-[#c65335]">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="newSterilisation"
-                      checked={nouveauDossier.sterilise === true}
-                      onChange={() => setNouveauDossier({ ...nouveauDossier, sterilise: true })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Oui (Stérilisé)</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="newSterilisation"
-                      checked={nouveauDossier.sterilise === false}
-                      onChange={() => setNouveauDossier({ ...nouveauDossier, sterilise: false })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Non</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="newSterilisation"
-                      checked={nouveauDossier.sterilise === null}
-                      onChange={() => setNouveauDossier({ ...nouveauDossier, sterilise: null })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Non précisé</span>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Allergies
-                </label>
-                <input
-                  type="text"
-                  value={nouveauDossier.allergies}
-                  onChange={(e) => setNouveauDossier({ ...nouveauDossier, allergies: e.target.value })}
-                  placeholder="Ex: Aucune connue, ou Allergie aux céréales"
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Vaccins reçus
-                </label>
-                <input
-                  type="text"
-                  value={nouveauDossier.vaccins}
-                  onChange={(e) => setNouveauDossier({ ...nouveauDossier, vaccins: e.target.value })}
-                  placeholder="Ex: DHPP, Rage, Typhus, Coryza..."
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Traitements en cours
-                </label>
-                <input
-                  type="text"
-                  value={nouveauDossier.traitementsEnCours}
-                  onChange={(e) => setNouveauDossier({ ...nouveauDossier, traitementsEnCours: e.target.value })}
-                  placeholder="Ex: Aucun, ou Vermifuge, Antibiotique..."
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Observations vétérinaires (confidentiel refuge)
-                </label>
-                <textarea
-                  rows={3}
-                  value={nouveauDossier.description}
-                  onChange={(e) => setNouveauDossier({ ...nouveauDossier, description: e.target.value })}
-                  placeholder="Antécédents, comportement clinique, date de prochaine visite vétérinaire..."
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Documents médicaux (PDF, DOCX)
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.txt"
-                  onChange={(e) => setFichiersDocuments(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Photos médicales (PNG, JPG)
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
-                <button
-                  type="button"
-                  onClick={() => setModalCreation(false)}
-                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionEnCours}
-                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {actionEnCours ? 'Création en cours...' : 'Créer le dossier'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <DossierCreationModal
+          nouveauDossier={nouveauDossier}
+          setNouveauDossier={setNouveauDossier}
+          animauxSansDossier={animauxSansDossier}
+          setFichiersDocuments={setFichiersDocuments}
+          setFichiersPhotos={setFichiersPhotos}
+          actionEnCours={actionEnCours}
+          onClose={() => setModalCreation(false)}
+          onSubmit={soumettreCreation}
+        />
       )}
       {modalEdition && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
-        >
-          <div
-            className="fixed inset-0 bg-[#1f1610]/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setModalEdition(null)}
-          />
-          <div className="relative bg-white rounded-3xl text-left overflow-hidden shadow-2xl border border-[#ebdcd5] transform transition-all w-full max-w-xl z-10">
-            <div className="px-6 py-4 bg-[#fdfaf8] border-b border-[#ebdcd5] flex items-center justify-between">
-              <h3 className="text-xl font-bold text-[#2b2118]">Modifier le dossier médical</h3>
-              <button
-                type="button"
-                onClick={() => setModalEdition(null)}
-                className="w-9 h-9 rounded-full bg-[#fdfaf8] hover:bg-[#f6eee9] text-[#786b62] hover:text-[#2b2118] flex items-center justify-center transition-colors text-lg font-medium cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            <form onSubmit={soumettreEdition} className="p-6 space-y-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Pensionnaire
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={`${modalEdition.animal.nom} (${modalEdition.animal.espece})`}
-                  className="w-full bg-[#f6eee9] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#786b62] font-semibold outline-none cursor-not-allowed"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Statut de stérilisation
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="editSterilisation"
-                      checked={editionDossier.sterilise === true}
-                      onChange={() => setEditionDossier({ ...editionDossier, sterilise: true })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Stérilisé(e)</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="editSterilisation"
-                      checked={editionDossier.sterilise === false}
-                      onChange={() => setEditionDossier({ ...editionDossier, sterilise: false })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Non</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] cursor-pointer hover:bg-[#fff9f6] transition-colors">
-                    <input
-                      type="radio"
-                      name="editSterilisation"
-                      checked={editionDossier.sterilise === null}
-                      onChange={() => setEditionDossier({ ...editionDossier, sterilise: null })}
-                      className="text-[#c65335] focus:ring-0"
-                    />
-                    <span className="font-label-md text-label-md text-[#2b2118]">Non précisé</span>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Vaccins reçus
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editionDossier.vaccins}
-                  onChange={(e) => setEditionDossier({ ...editionDossier, vaccins: e.target.value })}
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Allergies
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editionDossier.allergies}
-                  onChange={(e) => setEditionDossier({ ...editionDossier, allergies: e.target.value })}
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Traitements en cours
-                </label>
-                <input
-                  type="text"
-                  value={editionDossier.traitementsEnCours}
-                  onChange={(e) => setEditionDossier({ ...editionDossier, traitementsEnCours: e.target.value })}
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Observations médicales
-                </label>
-                <textarea
-                  rows={3}
-                  value={editionDossier.description}
-                  onChange={(e) => setEditionDossier({ ...editionDossier, description: e.target.value })}
-                  className="w-full bg-[#fdfaf8] border border-[#ebdcd5] rounded-xl px-4 py-2.5 text-sm text-[#2b2118] focus:outline-none focus:ring-2 focus:ring-[#c65335]/25 focus:border-[#c65335] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Ajouter des documents médicaux
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.txt"
-                  onChange={(e) => setFichiersDocuments(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-xs text-[#786b62] uppercase tracking-wider mb-1.5">
-                  Ajouter des photos médicales
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  onChange={(e) => setFichiersPhotos(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-[#786b62] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#f6eee9] file:text-[#54463d] cursor-pointer"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#ebdcd5]">
-                <button
-                  type="button"
-                  onClick={() => setModalEdition(null)}
-                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionEnCours}
-                  className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white bg-[#c65335] hover:bg-[#af4429] shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {actionEnCours ? 'Enregistrement...' : 'Enregistrer les modifications'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <DossierEditionModal
+          modalEdition={modalEdition}
+          editionDossier={editionDossier}
+          setEditionDossier={setEditionDossier}
+          setFichiersDocuments={setFichiersDocuments}
+          setFichiersPhotos={setFichiersPhotos}
+          actionEnCours={actionEnCours}
+          onClose={() => setModalEdition(null)}
+          onSubmit={soumettreEdition}
+        />
       )}
       {dossierASupprimer && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
-        >
-          <div
-            className="fixed inset-0 bg-[#1f1610]/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setDossierASupprimer(null)}
-          />
-          <div className="relative bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-[#c65335]/10 transform transition-all w-full max-w-md p-6 z-10">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-[24px]">delete_forever</span>
-              </div>
-              <div className="flex flex-col">
-                <h3 className="text-xl text-[#2b2118] font-bold">
-                  Supprimer le dossier de{' '}
-                  <span className="text-[#c65335]">{dossierASupprimer.animal.nom}</span> ?
-                </h3>
-                <p className="text-xs text-[#786b62] mt-2 leading-relaxed">
-                  Attention : cette action supprimera le dossier clinique de ce pensionnaire. Il redeviendra listé parmi les animaux sans dossier médical.
-                </p>
-                <div className="mt-4 p-3 rounded-xl bg-[#fdfaf8] border border-[#ebdcd5] text-[#786b62] text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-[#9e4211]">
-                    <span className="material-symbols-outlined text-[16px]">info</span>
-                    <span>L'animal restera enregistré dans l'onglet "Animaux".</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDossierASupprimer(null)}
-                className="rounded-xl px-5 py-2 text-sm font-semibold text-[#54463d] bg-[#f6eee9] hover:bg-[#ebdcd5] transition-all cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                disabled={actionEnCours}
-                onClick={confirmerSuppression}
-                className="rounded-xl px-5 py-2 text-sm font-semibold text-white bg-[#ba1a1a] hover:opacity-90 shadow-sm transition-all cursor-pointer disabled:opacity-50"
-              >
-                {actionEnCours ? 'Suppression...' : 'Supprimer définitivement'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DossierDeleteModal
+          dossier={dossierASupprimer}
+          actionEnCours={actionEnCours}
+          onCancel={() => setDossierASupprimer(null)}
+          onConfirm={confirmerSuppression}
+        />
       )}
       {photoAgrandie && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
-        >
-          <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
-            onClick={() => setPhotoAgrandie(null)}
-          />
-          <div className="relative bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all w-full max-w-2xl z-10">
-            <div className="px-space-lg py-space-md bg-[#FDF1EC] flex items-center justify-between">
-              <span className="font-label-md text-label-md text-on-surface font-bold">
-                Photo médicale
-              </span>
-              <button
-                type="button"
-                onClick={() => setPhotoAgrandie(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[#8D7B74] hover:text-[#201a18] hover:bg-[#F7ECE7] transition-colors cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-            <div className="p-space-md flex flex-col items-center justify-center bg-black/5">
-              <img
-                src={photoAgrandie.startsWith('http') ? photoAgrandie : `/api${photoAgrandie}`}
-                alt="Photo médicale agrandie"
-                className="max-h-[60vh] w-auto rounded-xl object-contain shadow-sm"
-              />
-            </div>
-          </div>
-        </div>
+        <PhotoAgrandieModal
+          photo={photoAgrandie}
+          onClose={() => setPhotoAgrandie(null)}
+        />
       )}
     </main>
   )
