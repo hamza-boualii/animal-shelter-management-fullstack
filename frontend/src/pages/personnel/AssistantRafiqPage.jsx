@@ -6,6 +6,9 @@ import { useDemandes } from '../../hooks/useDemandes'
 import { useDossiersMedicaux } from '../../hooks/useDossiersMedicaux'
 import { useDons } from '../../hooks/useDons'
 import { assistantApi } from '../../api/assistantApi'
+import StatutOllamaBadge from '../../components/personnel/assistant/StatutOllamaBadge'
+import ChatMessage from '../../components/personnel/assistant/ChatMessage'
+import SuggestionCard from '../../components/personnel/assistant/SuggestionCard'
 
 export default function AssistantRafiqPage() {
   const { utilisateur } = useAuth()
@@ -244,22 +247,7 @@ export default function AssistantRafiqPage() {
     <main className="relative pt-16 flex-1 w-full bg-[#FFF5EF] flex flex-col justify-between">
       <div className="w-full pt-10 sm:pt-14 px-6 md:px-10 pb-12 max-w-5xl mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
         <div className="w-full max-w-[820px] flex flex-col items-center text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#EADCD4] shadow-[0_1px_3px_rgba(52,46,43,0.04)] mb-space-md transition-all duration-200 whitespace-nowrap text-[#342E2B] text-[13px] font-medium">
-            <span className="relative flex h-2 w-2">
-              <span
-                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  statutOllama.disponible ? 'bg-[#2E6F40]' : 'bg-[#C65335]'
-                }`}
-              />
-              <span
-                className={`relative inline-flex rounded-full h-2 w-2 ${
-                  statutOllama.disponible ? 'bg-[#2E6F40]' : 'bg-[#C65335]'
-                }`}
-              />
-            </span>
-            <span className="tracking-wide">{statutOllama.message}</span>
-            <span className="material-symbols-outlined text-[15px] text-[#8D7B74]">lock</span>
-          </div>
+          <StatutOllamaBadge statutOllama={statutOllama} />
 
           <h1 className="font-display-lg text-display-lg text-[#342E2B] tracking-tight mb-2 font-bold">
             Bonjour, {prenom}.
@@ -276,34 +264,11 @@ export default function AssistantRafiqPage() {
           {messages.length > 0 && (
             <div className="w-full text-left space-y-4 mb-8">
               {messages.map((msg, index) => (
-                <div
+                <ChatMessage
                   key={index}
-                  className={`p-5 rounded-2xl border transition-all duration-200 ${
-                    msg.role === 'user'
-                      ? 'bg-white border-[#EADCD4] ml-auto max-w-[85%] shadow-sm'
-                      : msg.estErreur
-                        ? 'bg-red-50/60 border-red-200 text-red-900 max-w-[92%]'
-                        : 'bg-white/95 border-[#EADCD4] shadow-sm max-w-[92%]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2 pb-1 border-b border-[#F0E6E0]">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-xs font-bold uppercase tracking-wider ${
-                          msg.role === 'user' ? 'text-[#C65335]' : 'text-[#2E6F40]'
-                        }`}
-                      >
-                        {msg.role === 'user' ? (utilisateur?.nom || 'Vous') : 'Rafiq Assistant'}
-                      </span>
-                    </div>
-                    {msg.date && (
-                      <span className="text-[11px] text-[#8D7B74]">{msg.date}</span>
-                    )}
-                  </div>
-                  <div className="text-[14px] leading-relaxed whitespace-pre-wrap text-[#342E2B]">
-                    {msg.content}
-                  </div>
-                </div>
+                  message={msg}
+                  nomUtilisateur={utilisateur?.nom}
+                />
               ))}
               {chargement && (
                 <div className="p-4 rounded-2xl bg-white border border-[#EADCD4] shadow-sm flex items-center gap-3 text-sm text-[#8D7B74]">
@@ -414,10 +379,11 @@ export default function AssistantRafiqPage() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full">
                 {suggestions.map((card, idx) => (
-                  <div
+                  <SuggestionCard
                     key={idx}
-                    role="button"
-                    tabIndex={0}
+                    titre={card.titre}
+                    sousTitre={card.sousTitre}
+                    icone={card.icone}
                     onClick={() => {
                       setPrompt(card.prompt)
                       if (textareaRef.current) {
@@ -431,25 +397,7 @@ export default function AssistantRafiqPage() {
                         textareaRef.current?.focus()
                       }
                     }}
-                    className="suggestion-card group relative p-5 rounded-2xl bg-white border border-[#EADCD4] shadow-[0_2px_8px_rgba(52,46,43,0.06)] hover:shadow-[0_8px_20px_rgba(52,46,43,0.10)] hover:border-[#C65335]/50 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-[#FBE9E1] flex items-center justify-center text-[#C65335] flex-shrink-0">
-                          {card.icone}
-                        </div>
-                        <span className="font-label-lg text-label-lg text-[#342E2B] group-hover:text-[#C65335] transition-colors font-semibold">
-                          {card.titre}
-                        </span>
-                      </div>
-                      <div className="w-7 h-7 rounded-lg bg-[#F7ECE7] flex items-center justify-center text-[#57423C] group-hover:bg-[#C65335] group-hover:text-white transition-all duration-200 flex-shrink-0">
-                        <span className="material-symbols-outlined text-[16px]">north_east</span>
-                      </div>
-                    </div>
-                    <p className="font-body-sm text-body-sm text-[#57423C] pl-10">
-                      {card.sousTitre}
-                    </p>
-                  </div>
+                  />
                 ))}
               </div>
             </div>
