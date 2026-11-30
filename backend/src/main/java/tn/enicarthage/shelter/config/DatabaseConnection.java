@@ -19,7 +19,7 @@ public final class DatabaseConnection {
     private static final String PASSWORD = "";
     private static final String OPTIONS =
             "?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
-                    + "&allowMultiQueries=true";
+                    + "&allowMultiQueries=true&connectTimeout=5000&socketTimeout=5000";
     private static final String URL = "jdbc:mysql://" + HOST + ":" + PORT + "/" + DATABASE + OPTIONS;
     private static final String SERVER_URL = "jdbc:mysql://" + HOST + ":" + PORT + "/" + OPTIONS;
     private static final String DATABASE_SCRIPT_NAME = "database.sql";
