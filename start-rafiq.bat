@@ -1,5 +1,4 @@
 
-```bat
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
@@ -9,14 +8,18 @@ color 0E
 set "ROOT=%~dp0"
 set "BACKEND_DIR=%ROOT%backend"
 set "FRONTEND_DIR=%ROOT%frontend"
+set "AI_DIR=%ROOT%ai-service"
 set "JAR=%BACKEND_DIR%\target\shelter-1.0-SNAPSHOT.jar"
 set "RAFIQ_BAT=%~f0"
 set "LOG_DIR=%ROOT%logs"
+set "PID_DIR=%LOG_DIR%\rafiq-pids"
 
 set "BACKEND_LOG=%LOG_DIR%\backend-output.log"
 set "BACKEND_ERR=%LOG_DIR%\backend-error.log"
 set "FRONTEND_LOG=%LOG_DIR%\frontend-output.log"
 set "FRONTEND_ERR=%LOG_DIR%\frontend-error.log"
+set "AI_LOG=%LOG_DIR%\ai-output.log"
+set "AI_ERR=%LOG_DIR%\ai-error.log"
 
 echo.
 echo =====================================
@@ -52,28 +55,135 @@ if not exist "%FRONTEND_DIR%\node_modules" (
     exit /b 1
 )
 
-if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
-
-rem ---- MySQL preflight --------------------------------------------------
-echo Checking MySQL...
-
-powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Test-NetConnection -ComputerName 'localhost' -Port 3306 -InformationLevel Quiet -WarningAction SilentlyContinue) { exit 0 } else { exit 1 }"
-
-if errorlevel 1 (
-    echo [ERROR] MySQL is not running on localhost:3306.
-    echo         Start MySQL in XAMPP, then try again.
+if not exist "%AI_DIR%\app\main.py" (
+    echo [ERROR] Python AI service was not found.
     echo.
     pause
     exit /b 1
 )
 
-echo [OK] MySQL is running.
+if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
+if not exist "%PID_DIR%" mkdir "%PID_DIR%"
+
+rem ---- Python interpreter detection ------------------------------------
+echo Checking Python installation...
+
+set "PYTHON_EXE="
+set "PYTHON_ARGS="
+
+rem Prefer a project-specific virtual environment.
+if exist "%AI_DIR%\.venv\Scripts\python.exe" (
+    "%AI_DIR%\.venv\Scripts\python.exe" -c "import fastapi, uvicorn" >nul 2>&1
+    if not errorlevel 1 (
+        set "PYTHON_EXE=%AI_DIR%\.venv\Scripts\python.exe"
+    )
+)
+
+rem Try Python available in PATH.
+if not defined PYTHON_EXE (
+    python -c "import fastapi, uvicorn" >nul 2>&1
+    if not errorlevel 1 (
+        set "PYTHON_EXE=python"
+    )
+)
+
+rem Fall back to Windows Python launcher.
+if not defined PYTHON_EXE (
+    py -3 -c "import fastapi, uvicorn" >nul 2>&1
+    if not errorlevel 1 (
+        set "PYTHON_EXE=py"
+        set "PYTHON_ARGS=-3"
+    )
+)
+
+if not defined PYTHON_EXE (
+    echo [ERROR] No suitable Python installation was found.
+    echo         Python 3 with FastAPI and Uvicorn is required.
+    echo.
+    echo         Install dependencies using:
+    echo         cd ai-service
+    echo         python -m pip install -r requirements.txt
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [OK] Python interpreter found.
 echo.
+
+rem ---- MySQL preflight --------------------------------------------------
+echo Checking MySQL...
+
+rem A listening TCP port is not enough: MariaDB can bind 3306 before it is
+rem ready and never send the initial handshake. Check the actual protocol.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$client = New-Object System.Net.Sockets.TcpClient; try { $client.Connect('127.0.0.1', 3306); $stream = $client.GetStream(); $stream.ReadTimeout = 5000; $buffer = New-Object byte[] 1; $read = $stream.Read($buffer, 0, 1); if ($read -gt 0) { exit 0 } else { exit 1 } } catch { exit 1 } finally { $client.Close() }"
+
+if errorlevel 1 (
+    echo [ERROR] MySQL is not responding on localhost:3306.
+    echo         Start MySQL in XAMPP and wait until it is fully ready.
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [OK] MySQL is responding.
+echo.
+
+rem ---- Ollama startup ---------------------------------------------------
+echo Checking Ollama...
+
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Test-NetConnection -ComputerName '127.0.0.1' -Port 11434 -InformationLevel Quiet -WarningAction SilentlyContinue) { exit 0 } else { exit 1 }"
+
+if errorlevel 1 (
+    where.exe ollama >nul 2>&1
+
+    if errorlevel 1 (
+        echo [ERROR] Ollama is not installed or not available in PATH.
+        echo         Install Ollama before launching Rafiq.
+        echo.
+        pause
+        exit /b 1
+    )
+
+    echo Ollama is not running. Starting Ollama...
+
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath 'ollama' -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Add-Content -LiteralPath (Join-Path $env:PID_DIR 'ollama.pid') -Value $p.Id; Write-Output ('Ollama process started: ' + $p.Id)"
+
+    if errorlevel 1 (
+        echo [ERROR] Could not start Ollama.
+        pause
+        exit /b 1
+    )
+)
+
+echo Waiting for Ollama on localhost:11434...
+
+call :wait_port 11434 30
+
+if errorlevel 1 (
+    echo [ERROR] Ollama did not become ready.
+    pause
+    exit /b 1
+)
+
+echo [OK] Ollama is running.
+echo.
+
+rem ---- Start Python AI service invisibly -------------------------------
+echo Starting Rafiq AI service...
+
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$argsList=@(); if ($env:PYTHON_ARGS) { $argsList += $env:PYTHON_ARGS }; $argsList += '-m'; $argsList += 'uvicorn'; $argsList += 'app.main:app'; $argsList += '--host'; $argsList += '127.0.0.1'; $argsList += '--port'; $argsList += '8000'; $p=Start-Process -FilePath $env:PYTHON_EXE -ArgumentList ($argsList -join ' ') -WorkingDirectory $env:AI_DIR -WindowStyle Hidden -RedirectStandardOutput $env:AI_LOG -RedirectStandardError $env:AI_ERR -PassThru; Add-Content -LiteralPath (Join-Path $env:PID_DIR 'ai.pid') -Value $p.Id; Write-Output ('AI service process started: ' + $p.Id)"
+
+if errorlevel 1 (
+    echo [ERROR] Could not start the Python AI service.
+    pause
+    exit /b 1
+)
 
 rem ---- Start backend invisibly -----------------------------------------
 echo Starting Rafiq backend...
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/c java -jar target\shelter-1.0-SNAPSHOT.jar' -WorkingDirectory $env:BACKEND_DIR -WindowStyle Hidden -RedirectStandardOutput $env:BACKEND_LOG -RedirectStandardError $env:BACKEND_ERR -PassThru; Write-Output ('Backend process started: ' + $p.Id)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/c java -jar target\shelter-1.0-SNAPSHOT.jar' -WorkingDirectory $env:BACKEND_DIR -WindowStyle Hidden -RedirectStandardOutput $env:BACKEND_LOG -RedirectStandardError $env:BACKEND_ERR -PassThru; Add-Content -LiteralPath (Join-Path $env:PID_DIR 'backend.pid') -Value $p.Id; Write-Output ('Backend process started: ' + $p.Id)"
 
 if errorlevel 1 (
     echo [ERROR] Could not start the backend process.
@@ -84,12 +194,49 @@ if errorlevel 1 (
 rem ---- Start frontend invisibly ----------------------------------------
 echo Starting Rafiq frontend...
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/c npm run dev' -WorkingDirectory $env:FRONTEND_DIR -WindowStyle Hidden -RedirectStandardOutput $env:FRONTEND_LOG -RedirectStandardError $env:FRONTEND_ERR -PassThru; Write-Output ('Frontend process started: ' + $p.Id)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/c npm run dev' -WorkingDirectory $env:FRONTEND_DIR -WindowStyle Hidden -RedirectStandardOutput $env:FRONTEND_LOG -RedirectStandardError $env:FRONTEND_ERR -PassThru; Add-Content -LiteralPath (Join-Path $env:PID_DIR 'frontend.pid') -Value $p.Id; Write-Output ('Frontend process started: ' + $p.Id)"
 
 if errorlevel 1 (
     echo [ERROR] Could not start the frontend process.
     pause
     exit /b 1
+)
+
+rem ---- Ollama readiness check ------------------------------------------
+echo.
+echo Waiting for Ollama...
+
+call :wait_port 11434 30
+
+if errorlevel 1 (
+    set "OLLAMA_OK=0"
+    echo [ERROR] Ollama is not responding.
+) else (
+    set "OLLAMA_OK=1"
+    echo [OK] Ollama is responding.
+)
+
+rem ---- AI service readiness check --------------------------------------
+echo.
+echo Waiting for AI service on localhost:8000...
+
+call :wait_port 8000 45
+
+if errorlevel 1 (
+    set "AI_OK=0"
+    echo [ERROR] Python AI service did not become ready.
+    echo         See logs\ai-output.log
+    echo         See logs\ai-error.log
+) else (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 5; if ($r.status -eq 'ok' -and $r.ollama -eq 'up' -and $r.model -eq 'qwen2.5:3b') { exit 0 } else { exit 1 } } catch { exit 1 }"
+
+    if errorlevel 1 (
+        set "AI_OK=0"
+        echo [ERROR] AI service is running, but Ollama or the configured model is unavailable.
+    ) else (
+        set "AI_OK=1"
+        echo [OK] AI service, Ollama and configured model are ready.
+    )
 )
 
 rem ---- Backend readiness check -----------------------------------------
@@ -127,7 +274,7 @@ if errorlevel 1 (
 rem ---- Determine final status ------------------------------------------
 set "READY=0"
 
-if "%BACKEND_OK%"=="1" if "%FRONTEND_OK%"=="1" set "READY=1"
+if "%OLLAMA_OK%"=="1" if "%AI_OK%"=="1" if "%BACKEND_OK%"=="1" if "%FRONTEND_OK%"=="1" set "READY=1"
 
 if "%READY%"=="1" (
     echo.
@@ -145,6 +292,9 @@ if not "%READY%"=="1" goto :not_ready
 
 echo.
 echo   =====================================
+echo          [OK] MySQL    : localhost:3306
+echo          [OK] Ollama   : localhost:11434
+echo          [OK] AI       : localhost:8000
 echo          [OK] Backend  : localhost:8081
 echo          [OK] Frontend : localhost:5173
 echo   =====================================
@@ -170,6 +320,7 @@ echo.
 echo   Check the logs folder for details:
 echo   backend-output.log / backend-error.log
 echo   frontend-output.log / frontend-error.log
+echo   ai-output.log / ai-error.log
 echo.
 pause
 exit /b 1
@@ -195,4 +346,3 @@ exit /b 0
 ⠀⠀⠻⠿⠟⠛⠋⠻⣦⣄⣀⣠⣠⣴⠟⢷⣤⣀⣠⡤⠿⠵⠶⠟⠷⠞⠀
 ⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠛⠋⠛⠿⠒⠚⠛⠛⠉⠁⠀⠀⠀⠀⠀⠀⠀
 ::ART_END
-```
