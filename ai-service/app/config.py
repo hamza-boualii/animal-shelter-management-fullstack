@@ -11,7 +11,7 @@ class Settings:
 
 def get_settings() -> Settings:
     ollama_url = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
-    ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b").strip() or "qwen2.5:3b"
+    ollama_model = os.getenv("OLLAMA_MODEL", "rafiq").strip() or "rafiq"
     timeout_raw = os.getenv("REQUEST_TIMEOUT_SECONDS", "120").strip()
     try:
         request_timeout_seconds = float(timeout_raw)

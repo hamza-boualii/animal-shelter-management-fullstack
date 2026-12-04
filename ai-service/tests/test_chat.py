@@ -10,7 +10,7 @@ class EchoClient:
 
     async def chat(self, message, history, model=None):
         self.calls.append({"message": message, "history": history, "model": model})
-        return "Bonjour depuis Rafiq", model or "qwen2.5:3b"
+        return "Bonjour depuis Rafiq", model or "rafiq"
 
 
 class UnavailableChatClient:
@@ -20,7 +20,7 @@ class UnavailableChatClient:
 
 class MissingModelChatClient:
     async def chat(self, message, history, model=None):
-        raise OllamaModelNotFoundError(model or "qwen2.5:3b")
+        raise OllamaModelNotFoundError(model or "rafiq")
 
 
 def test_chat_returns_response_and_passes_history():
@@ -39,7 +39,7 @@ def test_chat_returns_response_and_passes_history():
     response = client.post("/chat", json=payload)
 
     assert response.status_code == 200
-    assert response.json() == {"response": "Bonjour depuis Rafiq", "model": "qwen2.5:3b"}
+    assert response.json() == {"response": "Bonjour depuis Rafiq", "model": "rafiq"}
     assert fake_client.calls[0]["message"] == "Bonjour"
     assert len(fake_client.calls[0]["history"]) == 2
     assert fake_client.calls[0]["history"][0].role == "user"

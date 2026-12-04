@@ -46,9 +46,16 @@ class OllamaClient:
             ) from exc
 
         models = self._extract_models(payload)
-        names = {item.get("model") or item.get("name") for item in models}
-        names.discard(None)
-        if selected_model not in names:
+        names: set[str] = set()
+        for item in models:
+            for key in ("model", "name"):
+                value = item.get(key)
+                if isinstance(value, str) and value:
+                    names.add(value)
+        candidate_names = {selected_model}
+        if ":" not in selected_model:
+            candidate_names.add(f"{selected_model}:latest")
+        if names.isdisjoint(candidate_names):
             raise OllamaModelNotFoundError(selected_model)
 
     async def chat(

@@ -228,7 +228,7 @@ if errorlevel 1 (
     echo         See logs\ai-output.log
     echo         See logs\ai-error.log
 ) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 5; if ($r.status -eq 'ok' -and $r.ollama -eq 'up' -and $r.model -eq 'qwen2.5:3b') { exit 0 } else { exit 1 } } catch { exit 1 }"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 5; if ($r.status -eq 'ok' -and $r.ollama -eq 'up' -and $r.model -eq 'rafiq') { exit 0 } else { exit 1 } } catch { exit 1 }"
 
     if errorlevel 1 (
         set "AI_OK=0"
