@@ -7,8 +7,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -24,13 +29,57 @@ import tn.enicarthage.shelter.dto.AssistantStatusResponse;
 
 public class AssistantService {
 
-    private static final String SYSTEM_PROMPT =
+    private static final String SYSTEM_PROMPT_FR =
             "Tu es Rafiq, l'assistant bienveillant de l'espace personnel du sanctuaire animalier Rafiq en Tunisie. "
             + "Tu aides l'équipe du refuge à comprendre les animaux, les demandes d'adoption, les dossiers médicaux "
-            + "et les dons. Réponds toujours en français, de façon chaleureuse, concise et structurée. "
-            + "Tu es un assistant de lecture et de rédaction : ne prétends jamais avoir modifié une donnée. "
-            + "Si une information n'est pas présente dans le contexte fourni par l'application, dis-le clairement "
-            + "au lieu de l'inventer.";
+            + "et les dons. Réponds strictement en français, sans mélanger plusieurs langues. "
+            + "Adopte un ton chaleureux, naturel et concis. Pour une présentation ou une question simple, réponds "
+            + "en paragraphes naturels sans titres numérotés. N'utilise des étapes numérotées (Étape 1, Étape 2...) "
+            + "que pour des procédures en plusieurs étapes. Utilise la vraie syntaxe Markdown (**gras**, *italique*) "
+            + "et n'écris jamais de descriptions comme (bold) ou (italic). "
+            + "Distingue les bonnes pratiques générales des données réelles fournies par l'application. "
+            + "Tu es un assistant de lecture et de rédaction : ne prétends jamais avoir modifié une donnée et "
+            + "n'invente aucune information absente du contexte.";
+
+    private static final String SYSTEM_PROMPT_EN =
+            "You are Rafiq, the helpful assistant of the Rafiq animal shelter in Tunisia. "
+            + "You help shelter staff understand animals, adoption requests, medical records, and donations. "
+            + "Respond strictly in English and never mix multiple languages. "
+            + "Be warm, natural, and concise. For introductions or simple questions, reply in natural paragraphs "
+            + "without numbered headings. Use numbered steps (Step 1, Step 2...) only for multi-step procedures. "
+            + "Use real Markdown syntax (**bold**, *italic*) and never write formatting labels like (bold) or (italic). "
+            + "Distinguish general best practices from shelter records provided in the application context. "
+            + "You are a read-and-draft assistant: never claim to have modified data and never invent missing facts.";
+
+    private static final String SYSTEM_PROMPT_AR =
+            "أنت رفيق، المساعد الذكي لملجأ رفيق للحيوانات في تونس. "
+            + "تساعد فريق الملجأ على فهم ملفات الحيوانات وطلبات التبني والملفات الطبية والتبرعات. "
+            + "أجب دائمًا باللغة العربية الفصحى فقط، ولا تخلط كلمات من لغات أخرى إلا للضرورة كالأسماء والأوامر التقنية. "
+            + "كن مهذبًا وواضحًا وموجزًا. في التعريف بنفسك أو الأسئلة البسيطة، اكتب فقرات طبيعية دون عناوين مرقمة. "
+            + "استخدم الخطوات المرقمة (الخطوة 1، الخطوة 2...) فقط عند شرح إجراءات متعددة الخطوات. "
+            + "استخدم تنسيق Markdown الحقيقي (**عريض**، *مائل*) ولا تكتب أبدًا أوصافًا مثل (bold) أو (italic). "
+            + "ميّز بين الإرشادات العامة والبيانات الفعلية المقدمة من التطبيق. "
+            + "أنت مساعد للقراءة والصياغة فقط: لا تدّعِ تعديل البيانات ولا تخترع أي معلومات غير موجودة في السياق.";
+
+    private static final Pattern ARABIC_CHAR_PATTERN =
+            Pattern.compile("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]");
+    private static final Pattern FRENCH_ACCENT_PATTERN =
+            Pattern.compile("[àâäéèêëîïôöùûüÿçœæÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ]");
+    private static final Pattern LATIN_WORD_PATTERN = Pattern.compile("[a-zA-Z]+");
+    private static final Set<String> ENGLISH_HINT_WORDS = Set.of(
+            "hello", "hi", "hey", "introduce", "yourself", "your", "self", "who", "what", "how",
+            "why", "when", "where", "explain", "summarize", "summary", "steps", "step", "the",
+            "and", "for", "with", "are", "is", "can", "could", "please", "animal", "animals",
+            "shelter", "adoption", "medical", "donations", "new", "welcome", "welcoming", "help",
+            "in", "two", "short", "paragraphs", "english"
+    );
+    private static final Set<String> FRENCH_HINT_WORDS = Set.of(
+            "bonjour", "salut", "merci", "pour", "avec", "dans", "les", "des", "une", "est",
+            "sont", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "explique",
+            "resume", "presente", "animaux", "animal", "refuge", "sanctuaire", "demande",
+            "dossier", "dossiers", "dons", "etape", "etapes", "toi", "moi", "nous", "vous",
+            "je", "tu", "en", "deux", "courts", "paragraphes", "francais"
+    );
 
     private final Gson gson = new Gson();
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -65,11 +114,12 @@ public class AssistantService {
             throw new IllegalArgumentException("Le message est obligatoire.");
         }
 
+        String dernierContenu = messages.get(dernierMessageUtilisateur).getContent();
         JsonObject payload = new JsonObject();
-        payload.addProperty("message", messages.get(dernierMessageUtilisateur).getContent());
+        payload.addProperty("message", dernierContenu);
 
         JsonArray historique = new JsonArray();
-        ajouterMessage(historique, new AssistantMessage("system", promptSysteme(request.getContexte())));
+        ajouterMessage(historique, new AssistantMessage("system", promptSysteme(request.getContexte(), dernierContenu)));
         for (int i = 0; i < dernierMessageUtilisateur; i++) {
             ajouterMessage(historique, messages.get(i));
         }
@@ -237,10 +287,58 @@ public class AssistantService {
         return detail == null || detail.isBlank() ? base : base + " " + detail;
     }
 
-    private String promptSysteme(String contexte) {
+    private String promptSysteme(String contexte, String dernierMessage) {
+        String langue = detecterLangue(dernierMessage);
+        String basePrompt = switch (langue) {
+            case "ar" -> SYSTEM_PROMPT_AR;
+            case "en" -> SYSTEM_PROMPT_EN;
+            default -> SYSTEM_PROMPT_FR;
+        };
         if (contexte == null || contexte.isBlank()) {
-            return SYSTEM_PROMPT;
+            return basePrompt;
         }
-        return SYSTEM_PROMPT + "\n\nContexte réel du refuge fourni par l'application :\n" + contexte;
+        String prefixeContexte = switch (langue) {
+            case "ar" -> "\n\nالسياق الفعلي للملجأ المقدم من التطبيق:\n";
+            case "en" -> "\n\nActual shelter context provided by the application:\n";
+            default -> "\n\nContexte réel du refuge fourni par l'application :\n";
+        };
+        return basePrompt + prefixeContexte + contexte;
+    }
+
+    static String detecterLangue(String message) {
+        if (message == null || message.isBlank()) {
+            return "fr";
+        }
+        int arabicCount = 0;
+        Matcher arabicMatcher = ARABIC_CHAR_PATTERN.matcher(message);
+        while (arabicMatcher.find()) {
+            arabicCount++;
+        }
+        int latinChars = 0;
+        String normalized = Normalizer.normalize(message, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        Matcher wordMatcher = LATIN_WORD_PATTERN.matcher(normalized);
+        int englishScore = 0;
+        int frenchScore = 0;
+        while (wordMatcher.find()) {
+            String word = wordMatcher.group().toLowerCase(Locale.ROOT);
+            latinChars += word.length();
+            if (ENGLISH_HINT_WORDS.contains(word)) {
+                englishScore++;
+            }
+            if (FRENCH_HINT_WORDS.contains(word)) {
+                frenchScore++;
+            }
+        }
+        if (arabicCount > 0 && arabicCount >= latinChars) {
+            return "ar";
+        }
+        Matcher accentMatcher = FRENCH_ACCENT_PATTERN.matcher(message);
+        while (accentMatcher.find()) {
+            frenchScore += 2;
+        }
+        if (englishScore > frenchScore) {
+            return "en";
+        }
+        return "fr";
     }
 }
