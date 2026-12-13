@@ -26,6 +26,11 @@ public class PersonnelService {
         this.sessionDAO = new PersonnelSessionDAO();
     }
 
+    PersonnelService(PersonnelDAO personnelDAO, PersonnelSessionDAO sessionDAO) {
+        this.personnelDAO = personnelDAO;
+        this.sessionDAO = sessionDAO;
+    }
+
     public PersonnelLoginResponse authenticate(LoginRequest request) {
         ValidationUtil.requireText(request.getIdentifiant(), "Le nom d'utilisateur est obligatoire.");
         ValidationUtil.requireText(request.getMotDePasse(), "Le mot de passe est obligatoire.");

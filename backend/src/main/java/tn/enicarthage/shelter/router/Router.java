@@ -420,7 +420,7 @@ public class Router {
 
     private Reponse routesAssistant(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
-        verifierPersonnel(exchange);
+        Personnel personnel = verifierPersonnel(exchange);
 
         if (segments.length == 3 && "status".equals(segments[2]) && "GET".equals(methode)) {
             return new Reponse(200, gson.toJson(assistantController.statut()));
@@ -428,7 +428,7 @@ public class Router {
 
         if (segments.length == 3 && "chat".equals(segments[2]) && "POST".equals(methode)) {
             AssistantChatRequest request = lireCorps(exchange, AssistantChatRequest.class);
-            return new Reponse(200, gson.toJson(assistantController.discuter(request)));
+            return new Reponse(200, gson.toJson(assistantController.discuter(request, personnel)));
         }
 
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));

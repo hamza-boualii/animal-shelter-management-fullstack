@@ -3,6 +3,7 @@ package tn.enicarthage.shelter.controller;
 import tn.enicarthage.shelter.dto.AssistantChatRequest;
 import tn.enicarthage.shelter.dto.AssistantChatResponse;
 import tn.enicarthage.shelter.dto.AssistantStatusResponse;
+import tn.enicarthage.shelter.model.Personnel;
 import tn.enicarthage.shelter.service.AssistantService;
 
 public class AssistantController {
@@ -10,11 +11,15 @@ public class AssistantController {
     private final AssistantService assistantService;
 
     public AssistantController() {
-        this.assistantService = new AssistantService();
+        this(new AssistantService());
     }
 
-    public AssistantChatResponse discuter(AssistantChatRequest request) {
-        return assistantService.discuter(request);
+    AssistantController(AssistantService assistantService) {
+        this.assistantService = assistantService;
+    }
+
+    public AssistantChatResponse discuter(AssistantChatRequest request, Personnel personnel) {
+        return assistantService.discuter(request, personnel);
     }
 
     public AssistantStatusResponse statut() {

@@ -111,6 +111,26 @@ if not defined PYTHON_EXE (
 echo [OK] Python interpreter found.
 echo.
 
+rem ---- Shared internal assertion secret -------------------------------
+rem The Java backend and Python AI service must use the exact same secret.
+rem A fresh value is generated for this launch when the operator has not
+rem supplied one. The value is inherited by both child processes and is
+rem never written to disk or printed.
+if not defined RAFIQ_INTERNAL_JWT_SECRET (
+    for /f "usebackq delims=" %%S in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$b=New-Object byte[] 32; $r=[Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); [Convert]::ToBase64String($b).TrimEnd('=').Replace('+','-').Replace('/','_')"`) do set "RAFIQ_INTERNAL_JWT_SECRET=%%S"
+)
+
+if not defined RAFIQ_INTERNAL_JWT_SECRET (
+    echo [ERROR] Could not configure the shared internal AI service secret.
+    echo         Set RAFIQ_INTERNAL_JWT_SECRET in the environment and retry.
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [OK] Shared internal AI service secret is configured.
+echo.
+
 rem ---- MySQL preflight --------------------------------------------------
 echo Checking MySQL...
 

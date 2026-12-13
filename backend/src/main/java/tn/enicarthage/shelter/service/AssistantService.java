@@ -6,13 +6,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
-import java.time.Duration;
-import java.text.Normalizer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.regex.Matcher;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import com.google.gson.Gson;
@@ -26,142 +27,71 @@ import tn.enicarthage.shelter.dto.AssistantChatRequest;
 import tn.enicarthage.shelter.dto.AssistantChatResponse;
 import tn.enicarthage.shelter.dto.AssistantMessage;
 import tn.enicarthage.shelter.dto.AssistantStatusResponse;
+import tn.enicarthage.shelter.model.Personnel;
+import tn.enicarthage.shelter.security.InternalAssertionService;
 
 public class AssistantService {
 
-    private static final String SYSTEM_PROMPT_FR =
-            "Tu es Rafiq, l'assistant bienveillant de l'espace personnel du sanctuaire animalier Rafiq en Tunisie. "
-            + "Tu aides l'équipe du refuge à comprendre les animaux, les demandes d'adoption, les dossiers médicaux "
-            + "et les dons. Réponds strictement en français, sans mélanger plusieurs langues. "
-            + "Adopte un ton chaleureux, naturel et concis. Pour une présentation ou une question simple, réponds "
-            + "en paragraphes naturels sans titres numérotés. N'utilise des étapes numérotées (Étape 1, Étape 2...) "
-            + "que pour des procédures en plusieurs étapes. Utilise la vraie syntaxe Markdown (**gras**, *italique*) "
-            + "et n'écris jamais de descriptions comme (bold) ou (italic). "
-            + "Distingue les bonnes pratiques générales des données réelles fournies par l'application. "
-            + "Tu es un assistant de lecture et de rédaction : ne prétends jamais avoir modifié une donnée et "
-            + "n'invente aucune information absente du contexte.";
+    static final int MAX_MESSAGES = 50;
+    static final int MAX_MESSAGE_CHARS = 8_000;
+    static final int MAX_TOTAL_CHARS = 32_000;
+    static final int MAX_BODY_BYTES = 64 * 1024;
 
-    private static final String SYSTEM_PROMPT_EN =
-            "You are Rafiq, the helpful assistant of the Rafiq animal shelter in Tunisia. "
-            + "You help shelter staff understand animals, adoption requests, medical records, and donations. "
-            + "Respond strictly in English and never mix multiple languages. "
-            + "Be warm, natural, and concise. For introductions or simple questions, reply in natural paragraphs "
-            + "without numbered headings. Use numbered steps (Step 1, Step 2...) only for multi-step procedures. "
-            + "Use real Markdown syntax (**bold**, *italic*) and never write formatting labels like (bold) or (italic). "
-            + "Distinguish general best practices from shelter records provided in the application context. "
-            + "You are a read-and-draft assistant: never claim to have modified data and never invent missing facts.";
-
-    private static final String SYSTEM_PROMPT_AR =
-            "أنت رفيق، المساعد الذكي لملجأ رفيق للحيوانات في تونس. "
-            + "تساعد فريق الملجأ على فهم ملفات الحيوانات وطلبات التبني والملفات الطبية والتبرعات. "
-            + "أجب دائمًا باللغة العربية الفصحى فقط، ولا تخلط كلمات من لغات أخرى إلا للضرورة كالأسماء والأوامر التقنية. "
-            + "كن مهذبًا وواضحًا وموجزًا. في التعريف بنفسك أو الأسئلة البسيطة، اكتب فقرات طبيعية دون عناوين مرقمة. "
-            + "استخدم الخطوات المرقمة (الخطوة 1، الخطوة 2...) فقط عند شرح إجراءات متعددة الخطوات. "
-            + "استخدم تنسيق Markdown الحقيقي (**عريض**، *مائل*) ولا تكتب أبدًا أوصافًا مثل (bold) أو (italic). "
-            + "ميّز بين الإرشادات العامة والبيانات الفعلية المقدمة من التطبيق. "
-            + "أنت مساعد للقراءة والصياغة فقط: لا تدّعِ تعديل البيانات ولا تخترع أي معلومات غير موجودة في السياق.";
-
-    private static final Pattern ARABIC_CHAR_PATTERN =
-            Pattern.compile("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]");
-    private static final Pattern FRENCH_ACCENT_PATTERN =
-            Pattern.compile("[àâäéèêëîïôöùûüÿçœæÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ]");
-    private static final Pattern LATIN_WORD_PATTERN = Pattern.compile("[a-zA-Z]+");
-    private static final Set<String> ENGLISH_HINT_WORDS = Set.of(
-            "hello", "hi", "hey", "introduce", "yourself", "your", "self", "who", "what", "how",
-            "why", "when", "where", "explain", "summarize", "summary", "steps", "step", "the",
-            "and", "for", "with", "are", "is", "can", "could", "please", "animal", "animals",
-            "shelter", "adoption", "medical", "donations", "new", "welcome", "welcoming", "help",
-            "in", "two", "short", "paragraphs", "english"
-    );
-    private static final Set<String> FRENCH_HINT_WORDS = Set.of(
-            "bonjour", "salut", "merci", "pour", "avec", "dans", "les", "des", "une", "est",
-            "sont", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "explique",
-            "resume", "presente", "animaux", "animal", "refuge", "sanctuaire", "demande",
-            "dossier", "dossiers", "dons", "etape", "etapes", "toi", "moi", "nous", "vous",
-            "je", "tu", "en", "deux", "courts", "paragraphes", "francais"
-    );
+    private static final String GENERIC_AI_ERROR =
+            "Le service IA est temporairement indisponible.";
+    private static final Pattern SAFE_ERROR_CODE = Pattern.compile("[a-z][a-z0-9_]{0,63}");
+    private static final Logger LOGGER = Logger.getLogger(AssistantService.class.getName());
 
     private final Gson gson = new Gson();
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(AssistantConfig.connectTimeout())
-            .build();
+    private final HttpClient httpClient;
+    private final String baseUrl;
+    private final Supplier<InternalAssertionService> assertionSupplier;
 
-    public AssistantChatResponse discuter(AssistantChatRequest request) {
-        if (request == null || request.getMessages() == null || request.getMessages().isEmpty()) {
-            throw new IllegalArgumentException("Le message est obligatoire.");
+    public AssistantService() {
+        this(
+                HttpClient.newBuilder()
+                        .connectTimeout(AssistantConfig.connectTimeout())
+                        .build(),
+                AssistantConfig.baseUrl(),
+                InternalAssertionService::fromEnvironment
+        );
+    }
+
+    AssistantService(HttpClient httpClient, String baseUrl,
+            Supplier<InternalAssertionService> assertionSupplier) {
+        this.httpClient = httpClient;
+        this.baseUrl = baseUrl;
+        this.assertionSupplier = assertionSupplier;
+    }
+
+    public AssistantChatResponse discuter(AssistantChatRequest request, Personnel personnel) {
+        List<AssistantMessage> messages = sanitiser(request);
+        if (personnel == null || personnel.getId() <= 0) {
+            throw new SecurityException("Authentification requise.");
         }
 
-        List<AssistantMessage> messages = new ArrayList<>();
-        for (AssistantMessage message : request.getMessages()) {
-            if (message == null || message.getContent() == null || message.getContent().isBlank()) {
-                continue;
-            }
-            String role = "assistant".equalsIgnoreCase(message.getRole()) ? "assistant" : "user";
-            messages.add(new AssistantMessage(role, message.getContent()));
+        byte[] corps = serialiser(messages);
+        while (corps.length > MAX_BODY_BYTES && messages.size() > 1) {
+            messages.remove(0);
+            corps = serialiser(messages);
         }
-        if (messages.isEmpty()) {
-            throw new IllegalArgumentException("Le message est obligatoire.");
+        if (corps.length > MAX_BODY_BYTES) {
+            throw new IllegalArgumentException("La conversation est trop longue.");
         }
 
-        int dernierMessageUtilisateur = -1;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            if ("user".equals(messages.get(i).getRole())) {
-                dernierMessageUtilisateur = i;
-                break;
-            }
-        }
-        if (dernierMessageUtilisateur < 0) {
-            throw new IllegalArgumentException("Le message est obligatoire.");
-        }
-
-        String dernierContenu = messages.get(dernierMessageUtilisateur).getContent();
-        JsonObject payload = new JsonObject();
-        payload.addProperty("message", dernierContenu);
-
-        JsonArray historique = new JsonArray();
-        ajouterMessage(historique, new AssistantMessage("system", promptSysteme(request.getContexte(), dernierContenu)));
-        for (int i = 0; i < dernierMessageUtilisateur; i++) {
-            ajouterMessage(historique, messages.get(i));
-        }
-        payload.add("history", historique);
-
-        String modeleDemande = request.getModel();
-        if (modeleDemande != null && !modeleDemande.isBlank()) {
-            payload.addProperty("model", modeleDemande.trim());
-        }
-
-        URI uri = uriService("/chat");
-        HttpRequest httpRequest = HttpRequest.newBuilder()
-                .uri(uri)
-                .timeout(AssistantConfig.timeout())
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload)))
-                .build();
+        String requestId = UUID.randomUUID().toString();
+        long debut = System.nanoTime();
 
         try {
-            HttpResponse<String> response = httpClient.send(httpRequest,
-                    HttpResponse.BodyHandlers.ofString());
-            String corps = response.body();
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException(messageErreurHttp(response.statusCode(), corps));
-            }
-
-            JsonObject donnees = parserObjet(corps);
-            String contenu = lireTexte(donnees, "response");
-            String modele = lireTexte(donnees, "model");
-            if (contenu == null || contenu.isBlank() || modele == null || modele.isBlank()) {
-                throw new IllegalStateException("Réponse du service IA invalide.");
-            }
-
-            return new AssistantChatResponse(contenu.trim(), modele.trim());
-        } catch (HttpTimeoutException e) {
-            throw new IllegalStateException("Le service IA a dépassé le délai d'attente.", e);
-        } catch (IOException e) {
-            throw new IllegalStateException("Le service IA est indisponible sur " + AssistantConfig.baseUrl() + ".", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("La requête vers le service IA a été interrompue.", e);
+            return envoyerChat(personnel.getId(), corps, requestId);
+        } catch (AssistantFailure e) {
+            logFailure(e, requestId, debut);
+            throw new IllegalStateException(GENERIC_AI_ERROR, e);
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE,
+                    "Assistant request failed: requestId={0} category=unexpected_java class={1} latencyMs={2}",
+                    new Object[]{requestId, e.getClass().getSimpleName(), latencyMs(debut)});
+            throw new IllegalStateException(GENERIC_AI_ERROR, e);
         }
     }
 
@@ -176,7 +106,7 @@ public class AssistantService {
                     .build();
 
             HttpResponse<String> response = httpClient.send(httpRequest,
-                    HttpResponse.BodyHandlers.ofString());
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             String corps = response.body();
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String base = "Le service IA répond avec le statut " + response.statusCode() + ".";
@@ -210,7 +140,7 @@ public class AssistantService {
             return new AssistantStatusResponse(false, "", "Le service IA a dépassé le délai d'attente.");
         } catch (IOException e) {
             return new AssistantStatusResponse(false, "",
-                    "Service IA injoignable sur " + AssistantConfig.baseUrl() + ".");
+                    "Service IA injoignable sur " + baseUrl + ".");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new AssistantStatusResponse(false, "",
@@ -220,11 +150,132 @@ public class AssistantService {
         }
     }
 
-    private URI uriService(String chemin) {
-        String base = AssistantConfig.baseUrl();
+    private AssistantChatResponse envoyerChat(int personnelId, byte[] corps, String requestId)
+            throws AssistantFailure {
+        InternalAssertionService assertionService;
+        try {
+            assertionService = assertionSupplier.get();
+        } catch (RuntimeException e) {
+            throw new AssistantFailure("configuration", Level.SEVERE, null, null, e);
+        }
+
+        String assertion;
+        try {
+            assertion = assertionService.mint(personnelId, corps);
+        } catch (RuntimeException e) {
+            throw new AssistantFailure("configuration", Level.SEVERE, null, null, e);
+        }
+
         URI uri;
         try {
-            uri = URI.create(base + chemin);
+            uri = uriService("/chat");
+        } catch (RuntimeException e) {
+            throw new AssistantFailure("configuration", Level.SEVERE, null, null, e);
+        }
+
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(uri)
+                .timeout(AssistantConfig.timeout())
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .header("X-Rafiq-Assertion", assertion)
+                .header("X-Rafiq-Request-Id", requestId)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(corps))
+                .build();
+
+        HttpResponse<String> response;
+        try {
+            response = httpClient.send(httpRequest,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (HttpTimeoutException e) {
+            throw new AssistantFailure("timeout", Level.WARNING, null, null, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssistantFailure("interrupted", Level.WARNING, null, null, e);
+        } catch (IOException e) {
+            throw new AssistantFailure("io", Level.WARNING, null, null, e);
+        }
+
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new AssistantFailure("http", Level.WARNING,
+                    response.statusCode(), lireCode(response.body()), null);
+        }
+
+        JsonObject donnees = parserObjetSouple(response.body());
+        if (donnees == null) {
+            throw new AssistantFailure("invalid_response", Level.WARNING, null, null, null);
+        }
+
+        String contenu = lireTexte(donnees, "response");
+        String modele = lireTexte(donnees, "model");
+        if (contenu == null || contenu.isBlank() || modele == null || modele.isBlank()) {
+            throw new AssistantFailure("invalid_response", Level.WARNING, null, null, null);
+        }
+
+        return new AssistantChatResponse(contenu.trim(), modele.trim());
+    }
+
+    private List<AssistantMessage> sanitiser(AssistantChatRequest request) {
+        if (request == null || request.getMessages() == null || request.getMessages().isEmpty()) {
+            throw new IllegalArgumentException("Le message est obligatoire.");
+        }
+
+        List<AssistantMessage> messages = new ArrayList<>();
+        for (AssistantMessage message : request.getMessages()) {
+            if (message == null) {
+                throw new IllegalArgumentException("Le message est invalide.");
+            }
+            String role = message.getRole() == null
+                    ? ""
+                    : message.getRole().trim().toLowerCase(Locale.ROOT);
+            if (!"user".equals(role) && !"assistant".equals(role)) {
+                throw new IllegalArgumentException("Le rôle du message est invalide.");
+            }
+            String contenu = message.getContent();
+            if (contenu == null || contenu.isBlank()) {
+                throw new IllegalArgumentException("Le contenu du message est obligatoire.");
+            }
+            if (caracteres(contenu) > MAX_MESSAGE_CHARS) {
+                throw new IllegalArgumentException("Un message dépasse la limite autorisée.");
+            }
+            messages.add(new AssistantMessage(role, contenu));
+        }
+
+        if (!"user".equals(messages.get(messages.size() - 1).getRole())) {
+            throw new IllegalArgumentException(
+                    "Le dernier message doit être envoyé par l'utilisateur.");
+        }
+
+        while (messages.size() > MAX_MESSAGES) {
+            messages.remove(0);
+        }
+        while (totalCaracteres(messages) > MAX_TOTAL_CHARS && messages.size() > 1) {
+            messages.remove(0);
+        }
+        if (totalCaracteres(messages) > MAX_TOTAL_CHARS) {
+            throw new IllegalArgumentException("La conversation est trop longue.");
+        }
+
+        return messages;
+    }
+
+    private byte[] serialiser(List<AssistantMessage> messages) {
+        JsonArray tableau = new JsonArray();
+        for (AssistantMessage message : messages) {
+            JsonObject item = new JsonObject();
+            item.addProperty("role", message.getRole());
+            item.addProperty("content", message.getContent());
+            tableau.add(item);
+        }
+        JsonObject payload = new JsonObject();
+        payload.add("messages", tableau);
+        return gson.toJson(payload).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private URI uriService(String chemin) {
+        URI uri;
+        try {
+            uri = URI.create(baseUrl + chemin);
         } catch (RuntimeException e) {
             throw new IllegalStateException("Configuration du service IA invalide.", e);
         }
@@ -232,21 +283,6 @@ public class AssistantService {
             throw new IllegalStateException("Configuration du service IA invalide.");
         }
         return uri;
-    }
-
-    private void ajouterMessage(JsonArray historique, AssistantMessage message) {
-        JsonObject item = new JsonObject();
-        item.addProperty("role", message.getRole());
-        item.addProperty("content", message.getContent());
-        historique.add(item);
-    }
-
-    private JsonObject parserObjet(String corps) {
-        JsonObject donnees = parserObjetSouple(corps);
-        if (donnees == null) {
-            throw new IllegalStateException("Réponse du service IA invalide.");
-        }
-        return donnees;
     }
 
     private JsonObject parserObjetSouple(String corps) {
@@ -269,6 +305,12 @@ public class AssistantService {
         return element.isJsonPrimitive() ? element.getAsString() : null;
     }
 
+    private String lireCode(String corps) {
+        JsonObject donnees = parserObjetSouple(corps);
+        String code = lireTexte(donnees, "code");
+        return code != null && SAFE_ERROR_CODE.matcher(code).matches() ? code : null;
+    }
+
     private String lireDetail(String corps) {
         JsonObject donnees = parserObjetSouple(corps);
         if (donnees == null || !donnees.has("detail")) {
@@ -281,64 +323,49 @@ public class AssistantService {
         return detail.toString();
     }
 
-    private String messageErreurHttp(int statut, String corps) {
-        String base = "Le service IA a répondu avec le statut " + statut + ".";
-        String detail = lireDetail(corps);
-        return detail == null || detail.isBlank() ? base : base + " " + detail;
+    private static int caracteres(String valeur) {
+        return valeur.codePointCount(0, valeur.length());
     }
 
-    private String promptSysteme(String contexte, String dernierMessage) {
-        String langue = detecterLangue(dernierMessage);
-        String basePrompt = switch (langue) {
-            case "ar" -> SYSTEM_PROMPT_AR;
-            case "en" -> SYSTEM_PROMPT_EN;
-            default -> SYSTEM_PROMPT_FR;
-        };
-        if (contexte == null || contexte.isBlank()) {
-            return basePrompt;
+    private static int totalCaracteres(List<AssistantMessage> messages) {
+        int total = 0;
+        for (AssistantMessage message : messages) {
+            total += caracteres(message.getContent());
         }
-        String prefixeContexte = switch (langue) {
-            case "ar" -> "\n\nالسياق الفعلي للملجأ المقدم من التطبيق:\n";
-            case "en" -> "\n\nActual shelter context provided by the application:\n";
-            default -> "\n\nContexte réel du refuge fourni par l'application :\n";
-        };
-        return basePrompt + prefixeContexte + contexte;
+        return total;
     }
 
-    static String detecterLangue(String message) {
-        if (message == null || message.isBlank()) {
-            return "fr";
+    private static long latencyMs(long debutNanos) {
+        return (System.nanoTime() - debutNanos) / 1_000_000L;
+    }
+
+    private static void logFailure(AssistantFailure failure, String requestId, long debutNanos) {
+        StringBuilder message = new StringBuilder("Assistant request failed: requestId=")
+                .append(requestId)
+                .append(" category=").append(failure.category);
+        if (failure.statusCode != null) {
+            message.append(" status=").append(failure.statusCode);
         }
-        int arabicCount = 0;
-        Matcher arabicMatcher = ARABIC_CHAR_PATTERN.matcher(message);
-        while (arabicMatcher.find()) {
-            arabicCount++;
+        if (failure.code != null) {
+            message.append(" code=").append(failure.code);
         }
-        int latinChars = 0;
-        String normalized = Normalizer.normalize(message, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        Matcher wordMatcher = LATIN_WORD_PATTERN.matcher(normalized);
-        int englishScore = 0;
-        int frenchScore = 0;
-        while (wordMatcher.find()) {
-            String word = wordMatcher.group().toLowerCase(Locale.ROOT);
-            latinChars += word.length();
-            if (ENGLISH_HINT_WORDS.contains(word)) {
-                englishScore++;
-            }
-            if (FRENCH_HINT_WORDS.contains(word)) {
-                frenchScore++;
-            }
+        message.append(" latencyMs=").append(latencyMs(debutNanos));
+        LOGGER.log(failure.level, message.toString());
+    }
+
+    private static final class AssistantFailure extends Exception {
+        private final String category;
+        private final Level level;
+        private final Integer statusCode;
+        private final String code;
+
+        private AssistantFailure(String category, Level level, Integer statusCode,
+                String code, Throwable cause) {
+            super(category, cause);
+            this.category = category;
+            this.level = level;
+            this.statusCode = statusCode;
+            this.code = code;
         }
-        if (arabicCount > 0 && arabicCount >= latinChars) {
-            return "ar";
-        }
-        Matcher accentMatcher = FRENCH_ACCENT_PATTERN.matcher(message);
-        while (accentMatcher.find()) {
-            frenchScore += 2;
-        }
-        if (englishScore > frenchScore) {
-            return "en";
-        }
-        return "fr";
     }
 }
