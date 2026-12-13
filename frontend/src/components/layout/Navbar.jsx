@@ -8,8 +8,8 @@ export default function Navbar() {
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
   const navigate = useNavigate()
 
-  const gererDeconnexion = () => {
-    deconnecter()
+  const gererDeconnexion = async () => {
+    await deconnecter()
     navigate('/')
   }
 

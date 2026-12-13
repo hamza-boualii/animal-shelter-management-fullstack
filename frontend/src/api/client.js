@@ -1,8 +1,10 @@
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
+const STORAGE_KEY = 'rafiq_session';
+const SESSION_EXPIRED_EVENT = 'rafiq:session-expired';
 
 function lireSession() {
   try {
-    const raw = localStorage.getItem('rafiq_session');
+    const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -18,6 +20,15 @@ function analyserReponse(texte) {
   }
 }
 
+function estRequeteDeConnexion(path) {
+  return path === '/auth/personnels/login' || path === '/auth/adoptants/login';
+}
+
+function signalerSessionExpiree() {
+  localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
 async function requete(path, options = {}) {
   const { headers = {}, ...reste } = options;
 
@@ -29,19 +40,18 @@ async function requete(path, options = {}) {
   }
 
   const user = lireSession();
-  if (user?.role === 'PERSONNEL' && user?.id) {
-    if (!headersFinaux['X-Personnel-Id']) {
-      headersFinaux['X-Personnel-Id'] = String(user.id);
-    }
-    if (!headersFinaux['X-User-Role']) {
-      headersFinaux['X-User-Role'] = 'PERSONNEL';
-    }
+  if (user?.role === 'PERSONNEL' && user?.token && !headersFinaux['Authorization']) {
+    headersFinaux['Authorization'] = `Bearer ${user.token}`;
   }
 
   const reponse = await fetch(`${API_URL}${path}`, {
     ...reste,
     headers: headersFinaux,
   });
+
+  if (reponse.status === 401 && user?.role === 'PERSONNEL' && !estRequeteDeConnexion(path)) {
+    signalerSessionExpiree();
+  }
 
   if (reponse.status === 204) {
     return null;

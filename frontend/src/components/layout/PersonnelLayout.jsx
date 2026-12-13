@@ -33,8 +33,8 @@ export default function PersonnelLayout() {
     setCollapsed(prev => !prev)
   }
 
-  const gererDeconnexion = () => {
-    deconnecter()
+  const gererDeconnexion = async () => {
+    await deconnecter()
     navigate('/login')
   }
 

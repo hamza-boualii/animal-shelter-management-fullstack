@@ -7,6 +7,12 @@ export const authApi = {
   connecterPersonnel: (identifiant, motDePasse) =>
     api.post('/auth/personnels/login', { identifiant, motDePasse }),
 
+  deconnecterPersonnel: () =>
+    api.post('/auth/personnels/logout'),
+
+  sessionPersonnel: () =>
+    api.get('/auth/personnels/me'),
+
   inscrireAdoptant: (donnees) =>
     api.post('/adoptants', donnees),
 }

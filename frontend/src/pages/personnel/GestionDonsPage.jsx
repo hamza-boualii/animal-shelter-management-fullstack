@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react'
 import { useDons } from '../../hooks/useDons'
-import { useAuth } from '../../hooks/useAuth'
 import { animauxApi } from '../../api/animauxApi'
 import PageHeader from '../../components/shared/PageHeader'
 import StatCard from '../../components/shared/StatCard'
@@ -12,7 +11,6 @@ import DonPhotoModal from '../../components/personnel/dons/DonPhotoModal'
 
 export default function GestionDonsPage() {
   const { dons, chargement, erreur, creerDon, modifierDon, supprimerDon } = useDons()
-  const { utilisateur } = useAuth()
 
   const [recherche, setRecherche] = useState('')
   const [filtreType, setFiltreType] = useState('ALL')
@@ -115,7 +113,7 @@ export default function GestionDonsPage() {
 
       if (fichierPhoto) {
         try {
-          const resUpload = await animauxApi.televerserPhoto(fichierPhoto, utilisateur?.id || 1)
+          const resUpload = await animauxApi.televerserPhoto(fichierPhoto)
           if (resUpload?.imageUrl || resUpload?.url) {
             urlImage = resUpload.imageUrl || resUpload.url
           }
@@ -125,7 +123,6 @@ export default function GestionDonsPage() {
       }
 
       const payload = {
-        personnelId: Number(utilisateur?.id || 1),
         typeDon: formData.typeDon,
         valeur: formData.valeur ? Number(formData.valeur) : 0,
         description: formData.description,
