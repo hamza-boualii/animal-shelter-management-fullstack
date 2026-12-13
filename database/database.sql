@@ -1,3 +1,8 @@
+-- DESTRUCTIVE FRESH-INSTALL SCRIPT.
+-- This script drops and recreates the `shelter` application database.
+-- NEVER execute it during tests and NEVER point it at `shelter_auth_test`.
+-- The Java entry point DatabaseConnection.main() refuses to run unless the
+-- explicit destructive flag is supplied and the target is exactly `shelter`.
 DROP DATABASE IF EXISTS shelter;
 CREATE DATABASE shelter
     CHARACTER SET utf8mb4
@@ -8,10 +13,28 @@ CREATE TABLE personnel (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
     email VARCHAR(191) NOT NULL UNIQUE,
-    mot_de_passe VARCHAR(255) NOT NULL,
+    mot_de_passe_algo VARCHAR(32) NOT NULL DEFAULT 'PBKDF2WithHmacSHA256',
+    mot_de_passe_iterations INT NOT NULL,
+    mot_de_passe_salt VARBINARY(16) NOT NULL,
+    mot_de_passe_hash VARBINARY(32) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE personnel_session (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    personnel_id INT NOT NULL,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    revoked_at DATETIME NULL,
+    last_used_at DATETIME NULL,
+    CONSTRAINT uq_personnel_session_token UNIQUE (token_hash),
+    CONSTRAINT fk_personnel_session_personnel
+        FOREIGN KEY (personnel_id) REFERENCES personnel(id) ON DELETE CASCADE,
+    INDEX idx_personnel_session_personnel (personnel_id),
+    INDEX idx_personnel_session_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE adoptant (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -96,6 +119,10 @@ CREATE TABLE don (
 );
 
 
-INSERT INTO personnel (username, email, mot_de_passe) VALUES
-('admin', 'admin@shelter.tn', 'personnel123'),
-('soignant', 'soignant@shelter.tn', 'personnel123');
+-- Personnel accounts are provisioned with hashed passwords only.
+-- After the schema is installed, set SHELTER_DB_NAME explicitly and run the
+-- CreatePersonnel utility (see backend README) from a console:
+--   java -cp "backend/target/classes;<mysql-connector-jar>" \
+--       tn.enicarthage.shelter.tools.CreatePersonnel
+-- It prompts for the username, email and a password of at least 12 characters.
+-- No plaintext personnel credentials are seeded here.
