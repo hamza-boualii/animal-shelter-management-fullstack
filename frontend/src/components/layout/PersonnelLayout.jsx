@@ -33,8 +33,8 @@ export default function PersonnelLayout() {
     setCollapsed(prev => !prev)
   }
 
-  const gererDeconnexion = () => {
-    deconnecter()
+  const gererDeconnexion = async () => {
+    await deconnecter()
     navigate('/login')
   }
 
@@ -179,41 +179,49 @@ export default function PersonnelLayout() {
               </div>
             </div>
           )}
-          <div className="mt-auto p-space-sm bg-surface-container-high/40 border border-[#ebdcd5] rounded-2xl m-space-sm shadow-[0_1px_3px_rgba(52,46,43,0.03)]">
+          <div
+            className={`mt-auto border border-[#EADCD4] bg-[#FAF0E8]/75 rounded-2xl shadow-[0_1px_3px_rgba(52,46,43,0.04)] ${
+              collapsed ? 'mx-2 mb-2.5 p-2' : 'mx-3 mb-3 px-3 py-2.5'
+            }`}
+          >
             {collapsed ? (
               <div className="sidebar-collapsed-content flex flex-col items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-[#C65335] text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                <div className="w-8 h-8 rounded-full bg-[#C65335] text-white flex items-center justify-center font-bold text-xs shadow-sm select-none">
                   <span>{initialNom}</span>
                 </div>
                 <button
                   type="button"
                   onClick={gererDeconnexion}
-                  className="p-1 rounded-lg text-on-surface-variant hover:text-error transition-colors cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-xl text-[#8D7B74] hover:bg-[#F0E6E0]/70 hover:text-[#ba1a1a] transition-colors cursor-pointer"
                   title="Déconnexion"
+                  aria-label="Déconnexion"
                 >
-                  <span className="material-symbols-outlined text-[18px]">logout</span>
+                  <span className="material-symbols-outlined text-[18px] leading-none">logout</span>
                 </button>
               </div>
             ) : (
-              <div className="sidebar-expanded-content flex items-center gap-space-xs">
-                <div className="flex items-center gap-space-sm min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#C65335] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 shadow-sm">
+              <div className="sidebar-expanded-content flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-full bg-[#C65335] text-white flex items-center justify-center font-bold text-sm flex-shrink-0 shadow-sm select-none">
                     <span>{initialNom}</span>
                   </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-semibold text-label-md text-on-surface truncate">
+                  <div className="flex flex-col min-w-0 gap-1">
+                    <span className="text-[13px] leading-[16px] font-semibold text-[#342E2B] truncate">
                       {utilisateur?.nom || 'Hamza Ben Salem'}
                     </span>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-surface-container-lowest font-semibold text-label-sm text-[#C65335] w-fit">PERSONNEL</span>
+                    <span className="inline-flex items-center px-2 py-[3px] rounded-full bg-white border border-[#EADCD4]/80 text-[10px] leading-none font-bold tracking-wider text-[#C65335] uppercase w-fit">
+                      PERSONNEL
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={gererDeconnexion}
-                  className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-error transition-colors flex-shrink-0 cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-xl text-[#8D7B74] hover:bg-white hover:text-[#ba1a1a] transition-colors flex-shrink-0 cursor-pointer"
                   title="Déconnexion"
+                  aria-label="Déconnexion"
                 >
-                  <span className="material-symbols-outlined text-[20px]">logout</span>
+                  <span className="material-symbols-outlined text-[19px] leading-none">logout</span>
                 </button>
               </div>
             )}

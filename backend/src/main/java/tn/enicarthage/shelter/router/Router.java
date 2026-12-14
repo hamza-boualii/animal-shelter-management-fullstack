@@ -8,6 +8,7 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 import com.sun.net.httpserver.HttpExchange;
 
+import tn.enicarthage.shelter.config.CorsConfig;
 import tn.enicarthage.shelter.config.UploadConfig;
 import tn.enicarthage.shelter.controller.AdoptantController;
 import tn.enicarthage.shelter.controller.AnimalController;
@@ -17,7 +18,6 @@ import tn.enicarthage.shelter.controller.DemandeAdoptionController;
 import tn.enicarthage.shelter.controller.DonController;
 import tn.enicarthage.shelter.controller.DossierMedicalController;
 import tn.enicarthage.shelter.dao.DossierMedicalDAO;
-import tn.enicarthage.shelter.dao.PersonnelDAO;
 import tn.enicarthage.shelter.dto.AdoptantRequest;
 import tn.enicarthage.shelter.dto.AnimalRequest;
 import tn.enicarthage.shelter.dto.AssistantChatRequest;
@@ -29,7 +29,9 @@ import tn.enicarthage.shelter.dto.DossierMedicalRequest;
 import tn.enicarthage.shelter.dto.LoginRequest;
 import tn.enicarthage.shelter.exception.ResourceNotFoundException;
 import tn.enicarthage.shelter.model.DossierMedical;
+import tn.enicarthage.shelter.model.Personnel;
 import tn.enicarthage.shelter.service.ImageUploadService;
+import tn.enicarthage.shelter.service.PersonnelService;
 import tn.enicarthage.shelter.util.MultipartUtil;
 
 import java.io.IOException;
@@ -74,16 +76,16 @@ public class Router {
     private final DossierMedicalController dossierMedicalController = new DossierMedicalController();
     private final DonController donController = new DonController();
     private final ImageUploadService imageUploadService = new ImageUploadService();
-    private final PersonnelDAO personnelDAO = new PersonnelDAO();
+    private final PersonnelService personnelService = new PersonnelService();
     private final DossierMedicalDAO dossierMedicalDAO = new DossierMedicalDAO();
 
     public void dispatcher(HttpExchange exchange) throws IOException {
         String methode = exchange.getRequestMethod();
 
         if ("OPTIONS".equalsIgnoreCase(methode)) {
-            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Personnel-Id, X-User-Role");
+            appliquerCors(exchange);
+            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", CorsConfig.allowedMethods());
+            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", CorsConfig.allowedHeaders());
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
@@ -150,7 +152,9 @@ public class Router {
                 case "GET":
                     return new Reponse(200, gson.toJson(animalController.lister()));
                 case "POST": {
+                    Personnel personnel = verifierPersonnel(exchange);
                     AnimalRequest request = lireCorps(exchange, AnimalRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(201, gson.toJson(animalController.creer(request)));
                 }
                 default:
@@ -171,10 +175,13 @@ public class Router {
                 case "GET":
                     return new Reponse(200, gson.toJson(animalController.obtenir(id)));
                 case "PUT": {
+                    Personnel personnel = verifierPersonnel(exchange);
                     AnimalRequest request = lireCorps(exchange, AnimalRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(200, gson.toJson(animalController.modifier(id, request)));
                 }
                 case "DELETE":
+                    verifierPersonnel(exchange);
                     animalController.supprimer(id);
                     return new Reponse(204, "");
                 default:
@@ -225,6 +232,26 @@ public class Router {
 
     private Reponse routesAuth(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
+        if (segments.length == 4 && "personnels".equals(segments[2])
+                && "logout".equals(segments[3])) {
+            if (!"POST".equals(methode)) {
+                throw new IllegalArgumentException("Methode non supportee : " + methode
+                        + " /auth/personnels/logout");
+            }
+            authController.deconnecterPersonnel(extraireToken(exchange));
+            return new Reponse(204, "");
+        }
+
+        if (segments.length == 4 && "personnels".equals(segments[2])
+                && "me".equals(segments[3])) {
+            if (!"GET".equals(methode)) {
+                throw new IllegalArgumentException("Methode non supportee : " + methode
+                        + " /auth/personnels/me");
+            }
+            return new Reponse(200, gson.toJson(
+                    authController.personnelCourant(extraireToken(exchange))));
+        }
+
         if (segments.length == 4 && "login".equals(segments[3])) {
             if (!"POST".equals(methode)) {
                 throw new IllegalArgumentException("Methode non supportee : " + methode
@@ -255,6 +282,7 @@ public class Router {
         if (segments.length == 2) {
             switch (methode) {
                 case "GET":
+                    verifierPersonnel(exchange);
                     return new Reponse(200, gson.toJson(demandeAdoptionController.lister()));
                 case "POST": {
                     DemandeAdoptionRequest request = lireCorps(exchange, DemandeAdoptionRequest.class);
@@ -270,8 +298,10 @@ public class Router {
             int id = entier(segments[2]);
             switch (methode) {
                 case "GET":
+                    verifierPersonnel(exchange);
                     return new Reponse(200, gson.toJson(demandeAdoptionController.obtenir(id)));
                 case "PUT": {
+                    verifierPersonnel(exchange);
                     DemandeStatutRequest request = lireCorps(exchange, DemandeStatutRequest.class);
                     return new Reponse(200, gson.toJson(
                             demandeAdoptionController.modifierStatut(id, request)));
@@ -294,7 +324,7 @@ public class Router {
 
     private Reponse routesDossiersMedicaux(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
-        verifierPersonnel(exchange);
+        Personnel personnel = verifierPersonnel(exchange);
 
         if (segments.length == 2) {
             switch (methode) {
@@ -302,6 +332,7 @@ public class Router {
                     return new Reponse(200, gson.toJson(dossierMedicalController.lister()));
                 case "POST": {
                     DossierMedicalRequest request = lireCorps(exchange, DossierMedicalRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(201, gson.toJson(dossierMedicalController.creer(request)));
                 }
                 default:
@@ -317,6 +348,7 @@ public class Router {
                     return new Reponse(200, gson.toJson(dossierMedicalController.obtenir(id)));
                 case "PUT": {
                     DossierMedicalRequest request = lireCorps(exchange, DossierMedicalRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(200, gson.toJson(
                             dossierMedicalController.modifier(id, request)));
                 }
@@ -344,9 +376,12 @@ public class Router {
         if (segments.length == 2) {
             switch (methode) {
                 case "GET":
+                    verifierPersonnel(exchange);
                     return new Reponse(200, gson.toJson(donController.lister()));
                 case "POST": {
+                    Personnel personnel = verifierPersonnel(exchange);
                     DonRequest request = lireCorps(exchange, DonRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(201, gson.toJson(donController.creer(request)));
                 }
                 default:
@@ -358,12 +393,16 @@ public class Router {
             int id = entier(segments[2]);
             switch (methode) {
                 case "GET":
+                    verifierPersonnel(exchange);
                     return new Reponse(200, gson.toJson(donController.obtenir(id)));
                 case "PUT": {
+                    Personnel personnel = verifierPersonnel(exchange);
                     DonRequest request = lireCorps(exchange, DonRequest.class);
+                    request.setPersonnelId(personnel.getId());
                     return new Reponse(200, gson.toJson(donController.modifier(id, request)));
                 }
                 case "DELETE":
+                    verifierPersonnel(exchange);
                     donController.supprimer(id);
                     return new Reponse(204, "");
                 default:
@@ -381,7 +420,7 @@ public class Router {
 
     private Reponse routesAssistant(String methode, String[] segments, HttpExchange exchange)
             throws IOException {
-        verifierPersonnel(exchange);
+        Personnel personnel = verifierPersonnel(exchange);
 
         if (segments.length == 3 && "status".equals(segments[2]) && "GET".equals(methode)) {
             return new Reponse(200, gson.toJson(assistantController.statut()));
@@ -389,7 +428,7 @@ public class Router {
 
         if (segments.length == 3 && "chat".equals(segments[2]) && "POST".equals(methode)) {
             AssistantChatRequest request = lireCorps(exchange, AssistantChatRequest.class);
-            return new Reponse(200, gson.toJson(assistantController.discuter(request)));
+            return new Reponse(200, gson.toJson(assistantController.discuter(request, personnel)));
         }
 
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
@@ -403,11 +442,29 @@ public class Router {
             }
             throw new IllegalArgumentException("Methode non supportee : " + methode + " /uploads/documents");
         }
+
         if ("GET".equals(methode)) {
+            if (segments.length >= 3) {
+                String sousDossier = segments[2];
+                boolean animauxPublics = "animals".equals(sousDossier);
+                boolean fichierRacinePublic = segments.length == 3 && estImagePublique(sousDossier);
+                if (!animauxPublics && !fichierRacinePublic) {
+                    verifierPersonnel(exchange);
+                }
+            }
             return gererTelechargement(segments);
         }
 
         throw new IllegalArgumentException("Methode non supportee : " + methode + " /uploads");
+    }
+
+    private boolean estImagePublique(String nomFichier) {
+        if (nomFichier == null) {
+            return false;
+        }
+        String lower = nomFichier.toLowerCase();
+        return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                || lower.endsWith(".png") || lower.endsWith(".webp");
     }
 
     private Reponse gererUploadDocument(HttpExchange exchange) throws IOException {
@@ -454,33 +511,20 @@ public class Router {
         return new Reponse(200, gson.toJson(new UploadDto(cheminRelatif, cheminRelatif)));
     }
 
-    private void verifierPersonnel(HttpExchange exchange) {
-        String personnelIdHeader = exchange.getRequestHeaders().getFirst("X-Personnel-Id");
-        if (personnelIdHeader == null || personnelIdHeader.isBlank()) {
-            String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
-            if (authHeader != null && !authHeader.isBlank()) {
-                if (authHeader.startsWith("Bearer ")) {
-                    personnelIdHeader = authHeader.substring(7).trim();
-                } else if (authHeader.startsWith("Personnel ")) {
-                    personnelIdHeader = authHeader.substring(10).trim();
-                } else {
-                    personnelIdHeader = authHeader.trim();
-                }
-            }
-        }
+    private Personnel verifierPersonnel(HttpExchange exchange) {
+        return personnelService.validateSession(extraireToken(exchange));
+    }
 
-        if (personnelIdHeader == null || personnelIdHeader.isBlank()) {
-            throw new SecurityException("Acces refuse : authentification requise en tant que personnel.");
+    private String extraireToken(HttpExchange exchange) {
+        String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
+        if (authHeader == null || authHeader.isBlank() || !authHeader.startsWith("Bearer ")) {
+            throw new SecurityException("Authentification requise.");
         }
-
-        try {
-            int personnelId = Integer.parseInt(personnelIdHeader);
-            if (personnelDAO.findById(personnelId) == null) {
-                throw new SecurityException("Acces refuse : personnel introuvable.");
-            }
-        } catch (NumberFormatException e) {
-            throw new SecurityException("Acces refuse : identifiant personnel invalide.");
+        String token = authHeader.substring(7).trim();
+        if (token.isBlank()) {
+            throw new SecurityException("Authentification requise.");
         }
+        return token;
     }
 
     private Reponse gererTelechargement(String[] segments) throws IOException {
@@ -553,8 +597,13 @@ public class Router {
         envoyer(exchange, statut, "application/json; charset=utf-8", bytes);
     }
 
+    private void appliquerCors(HttpExchange exchange) {
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", CorsConfig.origin());
+        exchange.getResponseHeaders().set("Vary", "Origin");
+    }
+
     private void envoyer(HttpExchange exchange, int statut, String contentType, byte[] bytes) throws IOException {
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        appliquerCors(exchange);
         if (bytes != null && bytes.length > 0) {
             exchange.getResponseHeaders().set("Content-Type", contentType);
             exchange.sendResponseHeaders(statut, bytes.length);

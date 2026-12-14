@@ -15,7 +15,7 @@ export default function DemandeAdoptionPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { utilisateur, estConnecte, estAdoptant } = useAuth()
-  const { creerDemande } = useDemandes()
+  const { creerDemande } = useDemandes({ autoLoad: false, reloadAfterCreate: false })
 
   const [animal, setAnimal] = useState(null)
   const [motif, setMotif] = useState('')

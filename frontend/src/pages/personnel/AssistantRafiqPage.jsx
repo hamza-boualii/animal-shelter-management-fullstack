@@ -1,10 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
-import { useAnimaux } from '../../hooks/useAnimaux'
-import { useDemandes } from '../../hooks/useDemandes'
-import { useDossiersMedicaux } from '../../hooks/useDossiersMedicaux'
-import { useDons } from '../../hooks/useDons'
 import { assistantApi } from '../../api/assistantApi'
 import StatutOllamaBadge from '../../components/personnel/assistant/StatutOllamaBadge'
 import ChatMessage from '../../components/personnel/assistant/ChatMessage'
@@ -13,11 +9,6 @@ import SuggestionCard from '../../components/personnel/assistant/SuggestionCard'
 export default function AssistantRafiqPage() {
   const { utilisateur } = useAuth()
   const location = useLocation()
-
-  const { tousLesAnimaux } = useAnimaux()
-  const { demandes } = useDemandes()
-  const { dossiers } = useDossiersMedicaux()
-  const { dons } = useDons()
 
   const [prompt, setPrompt] = useState('')
   const [messages, setMessages] = useState([])
@@ -93,27 +84,6 @@ export default function AssistantRafiqPage() {
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`
   }
 
-  const construireContexte = () => {
-    const resumeAnimaux = (tousLesAnimaux || [])
-      .map((a) => `${a.nom} (${a.espece}, ${a.race || 'Race indéterminée'}, statut: ${a.statut})`)
-      .slice(0, 15)
-      .join(' ; ')
-
-    const resumeDemandes = (demandes || [])
-      .map((d) => `Demande #${d.id} pour animal #${d.animalId} (${d.statut})`)
-      .slice(0, 10)
-      .join(' ; ')
-
-    const resumeDossiers = (dossiers || [])
-      .map((m) => `Dossier #${m.id} animal #${m.animalId} (${m.traitementsEnCours || 'Aucun traitement'})`)
-      .slice(0, 10)
-      .join(' ; ')
-
-    const resumeDons = `Total dons: ${(dons || []).length} dons enregistrés.`
-
-    return `Animaux : ${resumeAnimaux || 'Aucun'}. Demandes : ${resumeDemandes || 'Aucune'}. Dossiers médicaux : ${resumeDossiers || 'Aucun'}. Dons : ${resumeDons}`
-  }
-
   const envoyerMessage = async (texteAEnvoyer = prompt) => {
     const texteNettoye = (texteAEnvoyer || '').trim()
     if (!texteNettoye || chargement) return
@@ -147,7 +117,6 @@ export default function AssistantRafiqPage() {
 
       const reponse = await assistantApi.discuter({
         messages: payloadMessages,
-        contexte: construireContexte(),
       })
 
       const reponseAssistant = {

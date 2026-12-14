@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { demandesApi } from '../api/demandesApi'
 
-export function useDemandes() {
+export function useDemandes({ autoLoad = true, reloadAfterCreate = true } = {}) {
   const [demandes, setDemandes] = useState([])
-  const [chargement, setChargement] = useState(true)
+  const [chargement, setChargement] = useState(autoLoad)
   const [erreur, setErreur] = useState(null)
 
   const recharger = useCallback(async () => {
@@ -20,6 +20,8 @@ export function useDemandes() {
   }, [])
 
   useEffect(() => {
+    if (!autoLoad) return undefined
+
     let annule = false
     async function chargerDonnees() {
       try {
@@ -35,11 +37,11 @@ export function useDemandes() {
     }
     chargerDonnees()
     return () => { annule = true }
-  }, [])
+  }, [autoLoad])
 
   const creerDemande = async (payload) => {
     const nouvelle = await demandesApi.creer(payload)
-    await recharger()
+    if (reloadAfterCreate) await recharger()
     return nouvelle
   }
 

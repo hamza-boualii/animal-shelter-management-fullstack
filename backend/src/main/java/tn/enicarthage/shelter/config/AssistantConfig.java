@@ -20,6 +20,14 @@ public final class AssistantConfig {
     private static final String STATUS_TIMEOUT_PROPERTY = "rafiq.python.status.timeout.seconds";
     private static final String DEFAULT_STATUS_TIMEOUT = "10";
 
+    private static final String ASSERTION_SECRET_ENV = "RAFIQ_INTERNAL_JWT_SECRET";
+    private static final String ASSERTION_SECRET_PROPERTY = "rafiq.internal.jwt.secret";
+
+    private static final String ASSERTION_TTL_ENV = "RAFIQ_ASSERTION_TTL_SECONDS";
+    private static final String ASSERTION_TTL_PROPERTY = "rafiq.assertion.ttl.seconds";
+    private static final String DEFAULT_ASSERTION_TTL = "60";
+    private static final long MAX_ASSERTION_TTL_SECONDS = 120;
+
     private AssistantConfig() {
     }
 
@@ -44,6 +52,26 @@ public final class AssistantConfig {
     public static Duration statusTimeout() {
         return Duration.ofSeconds(lireSecondes(STATUS_TIMEOUT_ENV, STATUS_TIMEOUT_PROPERTY,
                 DEFAULT_STATUS_TIMEOUT));
+    }
+
+    /**
+     * Returns the shared Java/Python assertion secret as configured.
+     * The value is never logged or returned to a client.
+     */
+    public static String assertionSecret() {
+        String value = System.getenv(ASSERTION_SECRET_ENV);
+        if (value == null || value.isBlank()) {
+            value = System.getProperty(ASSERTION_SECRET_PROPERTY);
+        }
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Configuration du service IA invalide.");
+        }
+        return value.trim();
+    }
+
+    public static long assertionTtlSeconds() {
+        long ttl = lireSecondes(ASSERTION_TTL_ENV, ASSERTION_TTL_PROPERTY, DEFAULT_ASSERTION_TTL);
+        return Math.min(ttl, MAX_ASSERTION_TTL_SECONDS);
     }
 
     private static long lireSecondes(String env, String property, String defaut) {

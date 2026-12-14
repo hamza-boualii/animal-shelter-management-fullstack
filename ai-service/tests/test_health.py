@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
+import pytest
 
 from app.main import create_app
-from app.ollama_client import OllamaModelNotFoundError, OllamaUnavailableError
+from app.ollama_client import OllamaClient, OllamaModelNotFoundError, OllamaUnavailableError
 
 
 class HealthyClient:
@@ -11,7 +12,7 @@ class HealthyClient:
 
 class MissingModelClient:
     async def check_health(self, model=None):
-        raise OllamaModelNotFoundError("qwen2.5:3b")
+        raise OllamaModelNotFoundError("rafiq")
 
 
 class UnavailableClient:
@@ -31,7 +32,7 @@ def test_health_ok():
         "status": "ok",
         "service": "up",
         "ollama": "up",
-        "model": "qwen2.5:3b",
+        "model": "rafiq",
         "detail": None,
     }
 
@@ -63,3 +64,30 @@ def test_health_degraded_when_ollama_unavailable():
     assert body["status"] == "degraded"
     assert body["ollama"] == "down"
     assert "unreachable" in body["detail"]
+
+
+def test_ollama_client_check_health_matches_latest_tag(monkeypatch):
+    import asyncio
+
+    class FakeAsyncClient:
+        async def list(self):
+            return {"models": [{"name": "rafiq:latest", "model": "rafiq:latest"}]}
+
+    client = OllamaClient("http://localhost:11434", "rafiq", 10.0)
+    monkeypatch.setattr(client, "_client", lambda: FakeAsyncClient())
+
+    asyncio.run(client.check_health())
+
+
+def test_ollama_client_check_health_rejects_mismatched_tag(monkeypatch):
+    import asyncio
+
+    class FakeAsyncClient:
+        async def list(self):
+            return {"models": [{"name": "rafiq:v2", "model": "rafiq:v2"}]}
+
+    client = OllamaClient("http://localhost:11434", "rafiq", 10.0)
+    monkeypatch.setattr(client, "_client", lambda: FakeAsyncClient())
+
+    with pytest.raises(OllamaModelNotFoundError):
+        asyncio.run(client.check_health())

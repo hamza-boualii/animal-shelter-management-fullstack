@@ -1,15 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { ESPECES, SEXES, STATUTS_ANIMAL } from '../../utils/constantes'
-import { useAuth } from '../../hooks/useAuth'
 import { animauxApi } from '../../api/animauxApi'
 import AnimalPhoto from './AnimalPhoto'
 import Bouton from '../ui/Bouton'
 
 export default function AnimalForm({ animalInitial = null, onEnregistrer, onAnnuler, chargement = false }) {
-  const { utilisateur } = useAuth()
-
   const [form, setForm] = useState(() => ({
-    personnelId: animalInitial?.personnelId || utilisateur?.id || 1,
     nom: animalInitial?.nom || '',
     espece: animalInitial?.espece || 'CHIEN',
     race: animalInitial?.race || '',
@@ -96,10 +92,7 @@ export default function AnimalForm({ animalInitial = null, onEnregistrer, onAnnu
     if (fichierImage) {
       setEnTeleversement(true)
       try {
-        const reponse = await animauxApi.televerserPhoto(
-          fichierImage,
-          form.personnelId || utilisateur?.id || 1
-        )
+        const reponse = await animauxApi.televerserPhoto(fichierImage)
         urlFinale = reponse.photoUrl || reponse.url || urlFinale
       } catch (err) {
         setErreurImage(err.message || 'Échec du téléversement de la photo.')
@@ -118,7 +111,6 @@ export default function AnimalForm({ animalInitial = null, onEnregistrer, onAnnu
     onEnregistrer({
       ...form,
       photoUrl: urlFinale,
-      personnelId: Number(form.personnelId),
       age: Number(form.age),
       poids: form.poids === '' ? null : Number(form.poids),
     })

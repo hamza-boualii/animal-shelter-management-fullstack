@@ -6,16 +6,14 @@ from pydantic import BaseModel, ConfigDict, Field
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal["system", "user", "assistant"]
+    role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
 
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    message: str = Field(min_length=1)
-    history: list[ChatMessage] = Field(default_factory=list)
-    model: str | None = Field(default=None, min_length=1)
+    messages: list[ChatMessage] = Field(min_length=1)
 
 
 class ChatResponse(BaseModel):

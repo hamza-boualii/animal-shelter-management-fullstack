@@ -5,16 +5,12 @@ public class Personnel {
     private int id;
     private String username;
     private String email;
-    private String motDePasse;
+    private String motDePasseAlgo;
+    private int motDePasseIterations;
+    private byte[] motDePasseSalt;
+    private byte[] motDePasseHash;
 
     public Personnel() {
-    }
-
-    public Personnel(int id, String username, String email, String motDePasse) {
-        this.id = id;
-        this.username = username;
-        this.email = email;
-        this.motDePasse = motDePasse;
     }
 
     public int getId() {
@@ -41,11 +37,35 @@ public class Personnel {
         this.email = email;
     }
 
-    public String getMotDePasse() {
-        return motDePasse;
+    public String getMotDePasseAlgo() {
+        return motDePasseAlgo;
     }
 
-    public void setMotDePasse(String motDePasse) {
-        this.motDePasse = motDePasse;
+    public void setMotDePasseAlgo(String motDePasseAlgo) {
+        this.motDePasseAlgo = motDePasseAlgo;
+    }
+
+    public int getMotDePasseIterations() {
+        return motDePasseIterations;
+    }
+
+    public void setMotDePasseIterations(int motDePasseIterations) {
+        this.motDePasseIterations = motDePasseIterations;
+    }
+
+    public byte[] getMotDePasseSalt() {
+        return motDePasseSalt;
+    }
+
+    public void setMotDePasseSalt(byte[] motDePasseSalt) {
+        this.motDePasseSalt = motDePasseSalt;
+    }
+
+    public byte[] getMotDePasseHash() {
+        return motDePasseHash;
+    }
+
+    public void setMotDePasseHash(byte[] motDePasseHash) {
+        this.motDePasseHash = motDePasseHash;
     }
 }

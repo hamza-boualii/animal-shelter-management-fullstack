@@ -1,25 +1,40 @@
 import asyncio
 
+import httpx
 import ollama
 from ollama import AsyncClient, ResponseError
 
-from app.schemas import ChatMessage
-
 
 class OllamaError(Exception):
-    def __init__(self, detail: str, status_code: int = 503):
+    def __init__(
+        self,
+        detail: str,
+        status_code: int = 503,
+        code: str = "ollama_unavailable",
+    ):
         super().__init__(detail)
         self.detail = detail
         self.status_code = status_code
+        self.code = code
 
 
 class OllamaUnavailableError(OllamaError):
-    pass
+    def __init__(self, detail: str = "Ollama is unavailable."):
+        super().__init__(detail, 503, "ollama_unavailable")
+
+
+class OllamaTimeoutError(OllamaError):
+    def __init__(self, detail: str = "Ollama did not respond in time."):
+        super().__init__(detail, 504, "ollama_timeout")
 
 
 class OllamaModelNotFoundError(OllamaError):
     def __init__(self, model: str):
-        super().__init__(f"Model '{model}' is not available in Ollama.", status_code=404)
+        super().__init__(
+            f"Model '{model}' is not available.",
+            404,
+            "model_not_found",
+        )
         self.model = model
 
 
@@ -36,27 +51,36 @@ class OllamaClient:
         selected_model = self._resolve_model(model)
         try:
             payload = await self._client().list()
-        except (ResponseError, ollama.RequestError, ConnectionError, TimeoutError, asyncio.TimeoutError) as exc:
-            raise OllamaUnavailableError(
-                f"Ollama is unreachable at {self.base_url}."
-            ) from exc
+        except (
+            ResponseError,
+            ollama.RequestError,
+            httpx.HTTPError,
+            ConnectionError,
+            OSError,
+            TimeoutError,
+            asyncio.TimeoutError,
+        ) as exc:
+            raise OllamaUnavailableError() from exc
         except Exception as exc:
-            raise OllamaUnavailableError(
-                f"Ollama is unreachable at {self.base_url}."
-            ) from exc
+            raise OllamaUnavailableError() from exc
 
         models = self._extract_models(payload)
-        names = {item.get("model") or item.get("name") for item in models}
-        names.discard(None)
-        if selected_model not in names:
+        names: set[str] = set()
+        for item in models:
+            for key in ("model", "name"):
+                value = item.get(key)
+                if isinstance(value, str) and value:
+                    names.add(value)
+        candidate_names = {selected_model}
+        if ":" not in selected_model:
+            candidate_names.add(f"{selected_model}:latest")
+        if names.isdisjoint(candidate_names):
             raise OllamaModelNotFoundError(selected_model)
 
     async def chat(
-        self, message: str, history: list[ChatMessage], model: str | None = None
+        self, messages: list[dict], model: str | None = None
     ) -> tuple[str, str]:
         selected_model = self._resolve_model(model)
-        messages = [item.model_dump() for item in history]
-        messages.append({"role": "user", "content": message})
 
         try:
             body = await self._client().chat(
@@ -65,23 +89,29 @@ class OllamaClient:
                 stream=False,
             )
         except ResponseError as exc:
-            detail = str(exc.error) if getattr(exc, "error", None) else str(exc)
+            detail = str(getattr(exc, "error", "") or exc)
             if exc.status_code == 404 or "not found" in detail.lower():
                 raise OllamaModelNotFoundError(selected_model) from exc
-            status_code = exc.status_code if isinstance(exc.status_code, int) else 502
-            raise OllamaError(f"Ollama request failed: {detail}", status_code=status_code) from exc
-        except (ollama.RequestError, ConnectionError, TimeoutError, asyncio.TimeoutError) as exc:
-            raise OllamaUnavailableError(
-                f"Ollama is unreachable at {self.base_url}."
-            ) from exc
+            raise OllamaUnavailableError() from exc
+        except (httpx.TimeoutException, TimeoutError, asyncio.TimeoutError) as exc:
+            raise OllamaTimeoutError() from exc
+        except (
+            ollama.RequestError,
+            httpx.TransportError,
+            ConnectionError,
+            OSError,
+        ) as exc:
+            raise OllamaUnavailableError() from exc
         except Exception as exc:
-            raise OllamaUnavailableError(
-                f"Ollama is unreachable at {self.base_url}."
-            ) from exc
+            raise OllamaUnavailableError() from exc
 
         content = self._extract_content(body)
         if not isinstance(content, str) or not content.strip():
-            raise OllamaError("Ollama returned an empty response.", status_code=502)
+            raise OllamaError(
+                "Ollama returned an empty response.",
+                502,
+                "ollama_invalid_response",
+            )
 
         response_model = self._extract_model(body)
         return content.strip(), response_model or selected_model
