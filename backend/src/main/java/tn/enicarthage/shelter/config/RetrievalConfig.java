@@ -14,7 +14,7 @@ public final class RetrievalConfig {
 
     private static final String TTL_ENV = "RAFIQ_RETRIEVAL_TTL_SECONDS";
     private static final String TTL_PROPERTY = "rafiq.retrieval.ttl.seconds";
-    private static final String DEFAULT_TTL = "60";
+    private static final String DEFAULT_TTL = "120";
     private static final long MAX_TTL_SECONDS = 120;
 
     private RetrievalConfig() {

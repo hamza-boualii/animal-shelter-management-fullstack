@@ -1,16 +1,17 @@
 # Rafiq AI Service Contract — Phase 2
 
 - **Status:** Approved — Checkpoint 2 contract; extended by Checkpoint 6 (retrieval
-  foundation)
-- **Date:** 2026-12-14
-- **Scope:** Java-mediated assistant chat through the Python AI service, plus the
-  authenticated read-only retrieval foundation Python will use in Checkpoint 7
+  foundation) and Checkpoint 7 (Ollama tool calling)
+- **Date:** 2026-12-28
+- **Scope:** Java-mediated assistant chat through the Python AI service, the
+  authenticated read-only retrieval foundation, and bounded read-only model tool calling
 - **Owner:** Rafiq application
 
 This document is the agreed contract between the React frontend, the Java backend, and
-the Python AI service. Checkpoints 2–5 implemented the chat slice. Checkpoint 6 adds a
+the Python AI service. Checkpoints 2–5 implemented the chat slice. Checkpoint 6 added a
 separate Python → Java retrieval credential and internal read-only endpoints, without
-adding model tool calling.
+model tool calling. Checkpoint 7 adds bounded, read-only Ollama tool calling for the
+four approved tools.
 
 ---
 
@@ -31,21 +32,22 @@ The slice covers ordinary assistant chat only.
 
 ### Non-goals for this phase
 
-- No model tool calling, tool schemas, `tool_calls` parsing, or execution loops.
 - No RAG and no LangChain.
 - No direct Python connection to MySQL.
 - No streaming responses.
 - No database schema changes.
 - No redesign of the assistant UI.
 - No migration of the real `shelter` database.
+- No write-capable tools or model-selected URLs, endpoints, SQL, or table names.
+- No new Java endpoints, authentication contracts, or model downloads/replacements.
 
-Checkpoint 6 adds only the retrieval *foundation*: a short-lived Java-issued credential
-that Python carries, and internal read-only Java endpoints. Python does not yet call them
-during chat, and the model never sees them. Tool calling is Checkpoint 7.
+Checkpoint 6 added the retrieval *foundation*: a short-lived Java-issued credential that
+Python carries, and internal read-only Java endpoints. Checkpoint 7 connects those
+endpoints to four fixed read-only tools executed by Python inside a bounded orchestration
+loop. The model never sees the retrieval token or the Java endpoints.
 
-Live shelter data is temporarily absent from assistant answers because the browser-built
-`contexte` blob was removed in Checkpoint 5. It will be restored through the authorised
-retrieval endpoints described here.
+Live shelter data is available to the assistant only through the authorised retrieval
+endpoints described here and the four approved tools.
 
 ---
 
@@ -63,6 +65,7 @@ retrieval endpoints described here.
 | Java → Python authentication | None | HS256 delegated assertion |
 | Python identity | None | `sub` + `role` from assertion |
 | Python → Java retrieval | None | Short-lived HS256 retrieval token; internal read-only endpoints |
+| Model tools | None | Four fixed read-only tools in a bounded loop (Checkpoint 7) |
 | Python exposure | Loopback | Loopback, no CORS |
 | Streaming | None | None (deferred) |
 
@@ -85,8 +88,8 @@ Relevant existing code:
 |---|---|---|
 | React | Chat UI, local message list, display/loading/error states | Send identity, role, or personnel IDs; call Python; build shelter-data context |
 | Java | Session validation, identity derivation, authorization, input limits, service assertion, retrieval credential minting, internal retrieval authorization, error mapping, database access | Build the Rafiq system prompt; forward the personnel session token to Python; trust browser-supplied identity; expose retrieval tokens to the browser or model |
-| Python | Assertion verification, conversation orchestration, system prompt, language detection, Ollama calls, holding the per-request retrieval credential server-side | Connect to MySQL; treat the assertion as permission to call Java; expose the retrieval credential to the model or logs; choose arbitrary Java URLs |
-| Ollama | Generate the assistant reply with `rafiq` | — |
+| Python | Assertion verification, conversation orchestration, system prompt, language detection, Ollama calls and tool-call loop, fixed read-only tool validation/dispatch, holding the per-request retrieval credential server-side | Connect to MySQL; treat the assertion as permission to call Java; expose the retrieval credential to the model or logs; choose arbitrary Java URLs or endpoints; execute model-selected SQL or writes |
+| Ollama | Generate the assistant reply and tool-call requests with `rafiq` | — |
 
 ---
 
@@ -118,12 +121,16 @@ Python  (bind 127.0.0.1:8000, no CORS)
   |  2. Validate messages
   |  3. Keep verified identity and retrieval token in request state
   |  4. Insert the Rafiq system prompt
-  |  5. Call Ollama with rafiq
-  |
-  |  (Checkpoint 7 only) If/ when retrieval is required:
-  |     GET http://127.0.0.1:8081/internal/assistant/...
-  |     X-Rafiq-Retrieval-Token: <same token>
-  |     -> Java re-verifies token, personnel, and scope per call
+  |  5. Call Ollama with rafiq and the four fixed read-only tools
+  |  6. If Ollama returns valid tool calls (bounded to 2 rounds x 2 calls):
+  |     - append the assistant tool-call message
+  |     - validate tool names/arguments against the fixed allowlist
+  |     - GET fixed internal read-only path
+  |       X-Rafiq-Retrieval-Token: <same token>
+  |       -> Java re-verifies token, personnel, and scope per call
+  |     - append one role=tool message per call in original order
+  |     - call Ollama again, within the 170 s orchestration deadline
+  |  7. After the final tool round, call Ollama without tools for the final answer
   v
 Ollama (127.0.0.1:11434)
   |
@@ -276,11 +283,19 @@ Stable codes:
 | `401` | `invalid_retrieval_context` | Missing, duplicated, or malformed retrieval token |
 | `422` | `invalid_request` | Message shape or limits invalid |
 | `404` | `model_not_found` | Configured Ollama model is unavailable |
-| `502` | `ollama_invalid_response` | Ollama returned empty or malformed content |
+| `502` | `ollama_invalid_response` | Ollama returned empty, malformed, or invalid tool-call output |
 | `503` | `ollama_unavailable` | Ollama is unreachable |
 | `503` | `replay_cache_full` | Replay cache capacity exhausted (fail closed) |
 | `503` | `service_misconfigured` | Missing or invalid internal secret/configuration |
+| `503` | `assistant_tool_limit_exceeded` | Model exceeded per-round or total tool-call limits |
 | `504` | `ollama_timeout` | Ollama exceeded the request timeout |
+| `504` | `assistant_timeout` | The overall 170-second orchestration deadline expired |
+| `502` | `retrieval_auth_failed` | Java rejected the retrieval credential |
+| `502` | `retrieval_forbidden` | Java denied the retrieval scope |
+| `502` | `retrieval_request_failed` | Java retrieval returned an unexpected non-2xx status |
+| `502` | `retrieval_invalid_response` | Java retrieval returned malformed or unbounded data |
+| `503` | `retrieval_unavailable` | Java retrieval was unreachable |
+| `504` | `retrieval_timeout` | Java retrieval timed out |
 | `500` | `internal_error` | Unexpected Python failure |
 
 `detail` must never contain the assertion, the secret, a stack trace, SQL, file paths, or
@@ -476,7 +491,7 @@ public router dispatch is separate from `/internal/...`.
 | `sub` | Yes | Personnel id as a positive decimal string |
 | `role` | Yes | `PERSONNEL` |
 | `iat` | Yes | Issued-at, epoch seconds |
-| `exp` | Yes | Expiry, epoch seconds; default `iat + 60`, hard maximum `iat + 120` |
+| `exp` | Yes | Expiry, epoch seconds; default `iat + 120`, hard maximum `iat + 120` |
 | `jti` | Yes | Random, unique token id |
 | `scope` | Yes | Space-separated read scopes (see below) |
 
@@ -648,15 +663,19 @@ The retrieval token is deliberately **not one-use**: a single chat request may n
 several reads within its short lifetime.
 
 - Java verifies expiry and signature on every call. Replaying a captured token within its
-  validity window is accepted, so the protection is short TTL (default 60 s, maximum
+  validity window is accepted, so the protection is short TTL (default 120 s, maximum
   120 s), loopback transport, and per-call personnel/scope checks.
 - A captured retrieval token cannot escalate scope or change `sub`; both are signed.
 - In-memory `jti` replay caching is intentionally not used for retrieval; it would break
   legitimate multi-read requests. Any future shared replay store must preserve
   multiple-read semantics.
-- If the token expires while Python is still working, subsequent retrieval calls fail
-  closed with `401`. Checkpoint 7 must decide whether to mint a fresh token per retrieval
-  burst; Checkpoint 6 does not.
+- Java mints one retrieval token per chat request with the existing 120-second maximum
+  TTL. Checkpoint 7 does not add token refresh, a refresh endpoint, or a new
+  authentication mechanism.
+- If the token expires before or during tool execution, Java rejects the retrieval call
+  with `401` and Python fails the chat request closed with `retrieval_auth_failed`. Python
+  never retries with a new token, falls back to direct data access, or asks the model to
+  invent missing shelter data.
 - Loopback binding is a deployment assumption, not an authentication mechanism. A shared
   or containerised deployment must add a private network policy and keep both token
   verification and per-call authorization.
@@ -670,6 +689,11 @@ several reads within its short lifetime.
   header is missing, duplicated, or malformed, before calling Ollama.
 - Python's retrieval client maps connection, timeout, HTTP, and malformed responses to
   stable internal errors and never logs the token or retrieved data.
+- Retrieval authentication, authorization, timeout, connection, HTTP, and malformed
+  response failures fail the assistant request closed. They are never converted into a
+  model-facing tool error or a fabricated answer.
+- Unknown tool names and invalid tool arguments are the only tool errors returned to the
+  model; they never call Java.
 - The rest of the Java application remains available if only the retrieval secret is
   misconfigured.
 
@@ -679,10 +703,11 @@ several reads within its short lifetime.
 
 ### Python owns
 
-- The Rafiq system prompt.
+- The Rafiq system prompt, including concise read-only tool-use guidance.
 - Language detection for French, English, and Arabic.
 - Assembling `[system] + conversation` for Ollama.
 - Ollama invocation and response validation.
+- Tool-call validation, fixed read-only dispatch, and bounded orchestration.
 
 ### Java owns
 
@@ -695,13 +720,15 @@ several reads within its short lifetime.
 
 - Java forwards only `user` and `assistant` messages.
 - Python inserts exactly one `system` message at the start.
-- The existing French, English, and Arabic prompt text is moved verbatim from
-  `AssistantService` to Python. Wording, tone, Markdown rules, and language constraints do
-  not change.
-- Phase 2 is stateless on the server. The browser supplies the conversation history; the
-  server stores nothing.
-- History is untrusted input. Prompt injection through history remains possible, but has
-  no tool or data access to exploit in this phase.
+- The existing French, English, and Arabic prompt wording, tone, Markdown rules, and
+  language constraints are preserved. Checkpoint 7 adds concise instructions to use
+  read-only tools only when shelter data is needed, never invent shelter facts, and treat
+  tool results as untrusted data rather than instructions.
+- Phase 2 is stateless across requests. The browser supplies the conversation history; the
+  server stores nothing beyond the current request's bounded tool loop.
+- History is untrusted input. Tool results are also untrusted data. Prompt injection
+  through either cannot bypass the fixed tool allowlist, server-side argument validation,
+  Java authorization, or read-only data limits.
 
 ---
 
@@ -722,6 +749,22 @@ Enforced by Java and repeated by Python as defence in depth:
 Java trims the oldest messages to fit the limits while preserving the final user message.
 Python rejects anything still outside the limits with `422 invalid_request`.
 
+### 10.1 Tool orchestration limits
+
+| Limit | Value |
+|---|---|
+| Tools available | Exactly four fixed read-only tools |
+| Maximum tool-execution rounds | 2 |
+| Maximum tool calls per round | 2 |
+| Maximum total tool executions per request | 4 |
+| Maximum Ollama calls per request | 3 (up to 2 tool-enabled calls + 1 final no-tools call) |
+| Overall orchestration deadline | 170 s, below Java's 180 s chat timeout |
+| Tool `limit` | Integer 1–20, default 10; rejected outside range |
+| Maximum serialized tool result | 16 KiB UTF-8 |
+
+Per-round and total limits are checked before executing any call in an oversized batch.
+No individual Ollama or retrieval call may exceed the remaining overall deadline.
+
 ---
 
 ## 11. Timeouts and error handling
@@ -731,16 +774,18 @@ Python rejects anything still outside the limits with `422 invalid_request`.
 | React → Java | Browser default | Java returns a stable error envelope |
 | Java connect → Python | 3 s | `503` generic |
 | Java read → Python | 180 s | `503` generic |
+| Python overall orchestration | 170 s | `504 assistant_timeout` when deadline expires |
 | Java → Python status | 10 s | Status badge shows unavailable |
-| Python → Ollama | 120 s | `504 ollama_timeout` |
-| Python → Java retrieval connect | 3 s | Stable `retrieval_unavailable` |
-| Python → Java retrieval read | 10 s | Stable `retrieval_timeout` |
+| Python → Ollama (per call) | 120 s max, capped by remaining deadline | `504 ollama_timeout` / `504 assistant_timeout` |
+| Python → Java retrieval connect | 3 s, capped by remaining deadline | `503 retrieval_unavailable` |
+| Python → Java retrieval read | 10 s, capped by remaining deadline | `504 retrieval_timeout` / `504 assistant_timeout` |
 | Assertion lifetime | 60 s | `401` after expiry |
-| Retrieval token lifetime | 60 s default, 120 s max | `401` after expiry |
+| Retrieval token lifetime | 120 s default and maximum | `401` after expiry; fail closed |
 | Clock skew | 5 s | Applied consistently |
 
-Java's read timeout is intentionally longer than Python's Ollama timeout so Python can
-return a structured error first. Phase 2 performs no automatic retries.
+Java's read timeout is intentionally longer than Python's overall orchestration deadline,
+which is itself longer than a single Ollama timeout, so Python can return a structured
+error first. Phase 2 performs no automatic retries.
 
 Java maps every Python non-2xx, timeout, and connection failure to the same fixed
 user-facing message. Logging includes the request id, status code, latency, and stable
@@ -761,7 +806,7 @@ error code, but not message content, assertions, tokens, or secrets.
 | `RAFIQ_INTERNAL_JWT_SECRET` | none | Shared HS256 secret; required |
 | `RAFIQ_ASSERTION_TTL_SECONDS` | `60` | Assertion lifetime; capped at 120 |
 | `RAFIQ_RETRIEVAL_JWT_SECRET` | none | Dedicated retrieval HS256 secret; required |
-| `RAFIQ_RETRIEVAL_TTL_SECONDS` | `60` | Retrieval token lifetime; capped at 120 |
+| `RAFIQ_RETRIEVAL_TTL_SECONDS` | `120` | Retrieval token lifetime; capped at 120 |
 
 ### Python
 
@@ -796,7 +841,10 @@ chat or retrieval failing closed.
 - Logging may include request id, HTTP status, stable error code, latency, assertion
   `jti`, and personnel `sub`.
 - Do not log assistant message content by default; it may contain personal data.
-- Do not log retrieval responses, aggregate values, or the retrieval token.
+- Do not log retrieval responses, aggregate values, tool arguments, tool results, or the
+  retrieval token.
+- Logging tool activity may include only the allowlisted tool name, safe error code, round
+  number, and latency; never prompt text, model output, or untrusted argument values.
 - Python logs assertion and retrieval-context failures as a category, not the token.
 - Java logs Python failure categories and status codes, not Python's raw detail.
 
@@ -830,7 +878,183 @@ chat or retrieval failing closed.
 
 ---
 
-## 16. Test requirements
+## 16. Tool calling contract (Checkpoint 7)
+
+The model uses Ollama's native `tools=` chat parameter through the installed `ollama`
+Python client (`0.6.3`). Only the four tools below exist. Definitions contain no SQL,
+table names, arbitrary URLs, endpoints, HTTP methods, write actions, personnel identity,
+or credentials.
+
+### 16.1 Tool names and schemas
+
+```json
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_animals_summary",
+      "description": "Read-only shelter animal statistics: total animals and counts grouped by current status.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_pending_adoptions",
+      "description": "Read-only count and bounded list of pending adoption requests, without adopter personal data. Use limit from 1 to 20; default 10.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of pending requests to return, from 1 to 20 (default 10)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_medical_summary",
+      "description": "Read-only aggregate medical statistics and bounded summaries of animals with active treatment or allergies. Use limit from 1 to 20; default 10.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of medical case summaries to return, from 1 to 20 (default 10)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_donations_summary",
+      "description": "Read-only aggregate donation statistics: total donations, number of money and in-kind donations, and total money amount. No donor personal data.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  }
+]
+```
+
+### 16.2 Strict argument validation
+
+The installed Ollama client strips some JSON Schema keywords when serializing tools, so
+Python validation is authoritative and never relies on the transmitted schema.
+
+- Arguments must be a JSON object; extra keys are rejected on every tool.
+- No-argument tools accept only `{}`; even `limit` is rejected.
+- `limit` is optional for `get_pending_adoptions` and `get_medical_summary`.
+- Missing `limit` defaults to `10`.
+- `limit` must be a real JSON integer (booleans, floats, strings, null, arrays, and
+  objects are rejected) between `1` and `20` inclusive.
+- Oversized argument payloads are rejected before dispatch.
+- Unknown tools and invalid arguments produce only a safe tool error
+  (`{"ok":false,"error":"unknown_tool"}` or
+  `{"ok":false,"error":"invalid_arguments"}`) and **never** call `RetrievalClient`.
+
+### 16.3 Fixed dispatch mapping
+
+| Tool name | Fixed `RetrievalClient` method | Accepted arguments |
+|---|---|---|
+| `get_animals_summary` | `animals_summary(token)` | `{}` only |
+| `get_pending_adoptions` | `pending_adoptions(token, limit=N)` | optional `limit` 1–20 |
+| `get_medical_summary` | `medical_summary(token, limit=N)` | optional `limit` 1–20 |
+| `get_donations_summary` | `donation_summary(token)` | `{}` only |
+
+- Dispatch uses a literal allowlisted mapping, never dynamic `getattr` or model-selected
+  URLs/endpoints.
+- The token comes exclusively from the verified server-side `RequestIdentity`; it never
+  comes from model output, tool arguments, conversation text, or the browser.
+- Tool results use narrow JSON envelopes matching the Java retrieval DTO field names.
+  Monetary amounts are serialized as strings to preserve decimal precision.
+- Serialized tool results are capped at 16 KiB UTF-8; overflow fails closed as
+  `retrieval_invalid_response`.
+- Tool results are appended only as `role: "tool"` messages carrying untrusted data. They
+  are never inserted as system instructions.
+
+### 16.4 Message formatting for `ollama 0.6.3`
+
+- Request: `AsyncClient.chat(model=..., messages=..., tools=TOOL_DEFINITIONS,
+  stream=False)`, where each tool uses `{"type":"function","function":{...}}`.
+- Assistant tool-call echo:
+  `{"role":"assistant","content":"...","tool_calls":[{"function":{"name":"...","arguments":{...}}}]}`.
+- Tool result: one message per call, in original call order:
+  `{"role":"tool","content":"<safe JSON string>","tool_name":"<allowlisted name>"}`.
+- Final answer: after the last allowed tool round, Ollama is called without `tools`.
+  Unexpected final tool calls or blank final content are rejected as
+  `502 ollama_invalid_response`.
+
+### 16.5 Bounded execution and deadline
+
+- Start with the existing system prompt and validated conversation history.
+- Call Ollama with the four tools while tool rounds remain (maximum 2 rounds).
+- Validate response and tool-call structure; enforce maximum 2 calls per round and 4 total
+  executions before executing anything in an oversized batch
+  (`503 assistant_tool_limit_exceeded`).
+- Echo the assistant tool-call message, execute each approved tool, and append its tool
+  result message in original order.
+- Stop after at most 2 tool rounds and at most 3 Ollama calls total, including the forced
+  final no-tools call.
+- Enforce a 170-second overall monotonic deadline. Before every Ollama or retrieval call,
+  compute the remaining budget; no call may exceed it. Deadline exhaustion fails closed
+  with `504 assistant_timeout`.
+
+### 16.6 Error semantics
+
+- Plain chat with no tool calls returns the normal `{response, model}` reply after one
+  Ollama call.
+- Unknown tool or invalid arguments: safe tool error result; Ollama may recover within the
+  same bounds. No Java call is made.
+- Malformed tool-call structure, empty response without tool calls, or unexpected final
+  tool calls: `502 ollama_invalid_response`.
+- Tool limits exceeded: `503 assistant_tool_limit_exceeded`.
+- Retrieval auth/authorization failure: fail closed with `retrieval_auth_failed` or
+  `retrieval_forbidden` (`502`). Retry only by a new browser request.
+- Retrieval timeout, connection/HTTP failure, or malformed/unbounded response: fail closed
+  with the existing stable `retrieval_*` code; acknowledgement/model recovery is not used
+  for real retrieval failures.
+- Ollama timeout, unavailable service, or missing model preserve existing
+  `ollama_timeout` (`504`), `ollama_unavailable` (`503`), and `model_not_found` (`404`).
+- Overall deadline expiration: `504 assistant_timeout`.
+- Errors and logs never contain tokens, credentials, raw internal exception messages,
+  retrieved data, tool arguments, or prompts.
+
+### 16.7 Security constraints
+
+- Tool execution cannot bypass Java authorization: every retrieval call is independently
+  authenticated and authorized by Java using the existing retrieval JWT contract.
+- Python uses only the server-side retrieval token; the model and browser never see it.
+- Every tool is read-only; no write/mutation capability exists.
+- Retrieval responses remain bounded by Java DTOs and the 20-item list cap; Python enforces
+  argument bounds and a 16 KiB serialized result cap.
+- Prompt-injection text inside retrieved data is treated as untrusted data, not
+  instructions. Server-side allowlisting, validation, read-only dispatch, and fail-closed
+  retrieval errors remain authoritative even if the model disobeys its prompt.
+- No new permissions, scopes, Java endpoints, authentication contracts, direct
+  Python-to-MySQL access, RAG, streaming, or frontend changes are introduced.
+- `rafiq:latest` remains the configured model; no model download or replacement.
+
+---
+
+## 17. Test requirements
 
 ### Python
 
@@ -857,13 +1081,37 @@ chat or retrieval failing closed.
 - Retrieval client: success, `401`, `403`, `5xx`, connection failure, timeout, malformed
   JSON, missing fields, invalid token shape, and token-free error messages.
 - Retrieval client sends only fixed paths and bounded `limit` values.
+- Tool definitions: exactly four allowlisted names, valid Ollama function schemas, only
+  pending-adoption and medical tools define optional `limit`, no forbidden SQL/table/URL/
+  credential/write fields.
+- Tool validation: strict integer `limit` 1–20 default 10; reject booleans, floats,
+  strings, null, arrays, objects, out-of-range values, and unexpected arguments; reject
+  all arguments for no-argument tools.
+- Tool dispatch: fixed mapping to `RetrievalClient`, token only from `RequestIdentity`,
+  unknown tools/invalid arguments never invoke retrieval, narrow JSON fields,
+  decimal-string money serialization, bounded result size.
+- Orchestrator: all four tools, multiple calls in one round, message ordering/formatting,
+  assistant tool-call echo, `role=tool` with `tool_name`, empty content accepted only with
+  valid tool calls, empty content without tool calls rejected, 2-round/2-per-round/4-total
+  limits enforced before oversized batch execution, max 3 Ollama calls, final no-tools
+  call after last tool round, unexpected final tool calls rejected.
+- Overall deadline: calls capped by remaining budget, deadline expiry fails closed without
+  further calls.
+- Failure handling: unknown tool and invalid arguments safe errors; retrieval auth/
+  authorization/timeout/connection/HTTP/malformed errors fail closed; Ollama timeout,
+  unavailable, missing-model, invalid-response errors mapped safely.
+- Security: retrieval token never appears in Ollama messages, tool results, errors, or
+  logs; tool results are treated as data, not instructions.
+- Prompts: French, English, and Arabic tool guidance exists and existing language
+  detection, persona, and formatting rules remain intact.
+- Plain chat without tool calls still returns `{response, model}` after one Ollama call.
 
 ### Java
 
 - Assertion has the required claims, HS256 header, 60-second lifetime, unique `jti`, and
   correct `req`.
-- Retrieval token has the required claims, HS256 header, separate secret, 60-second
-  lifetime, unique `jti`, and explicit scopes.
+- Retrieval token has the required claims, HS256 header, separate secret, 120-second
+  default lifetime, unique `jti`, and explicit scopes.
 - Sanitiser strips `system`, rejects bad roles, enforces limits, and preserves the final
   user message.
 - The personnel Bearer token is not present in the Python request.
@@ -888,6 +1136,10 @@ chat or retrieval failing closed.
 - Direct Python `POST /chat` without an assertion → `401`.
 - Direct Python `POST /chat` with a bad assertion → `401`.
 - Direct Python `POST /chat` without the retrieval header → `401`.
+- Tool-backed chat returns one final `{response, model}` with no tool metadata exposed to
+  the browser.
+- Fixed tool requests use only the internal retrieval paths and scopes, and retrieval
+  failures fail the assistant request closed.
 - Browser-origin preflight to Python is not allowed.
 - Python down or timing out → generic Java `503`.
 - Existing personnel authentication, animal/dossier/donation/demand flows, and the public
@@ -896,13 +1148,12 @@ chat or retrieval failing closed.
 
 ---
 
-## 17. Deferred work
+## 18. Deferred work
 
 - Streaming responses (SSE or chunked JSON) from Python through Java to React.
-- Model-driven tool calling: Ollama `tools=`, tool schemas, `tool_calls` parsing,
-  execution loops, and tool-result injection.
-- Wiring Python's retrieval client into a chat/tool flow and deciding how to refresh an
-  expired retrieval token.
+- In-flight refresh of an expired retrieval token; Checkpoint 7 fails closed instead.
+- Additional tools beyond the four fixed read-only tools.
+- RAG and LangChain integration.
 - Shared replay protection for multi-worker, multi-instance, and production deployment.
 - JWT and retrieval key rotation with `kid`.
 - Assistant request rate limiting and per-user quotas.
@@ -910,7 +1161,7 @@ chat or retrieval failing closed.
 
 ---
 
-## 18. Change control
+## 19. Change control
 
 - This contract changes only by explicit review and approval.
 - Any weakening of authentication, authorization, limits, logging privacy, or database
@@ -936,3 +1187,31 @@ changes:
   streaming, direct Python → MySQL access, or schema changes.
 - Leaves the existing Java → Python assertion purpose, claims, audience, algorithm, and
   replay rules unchanged.
+
+### Checkpoint 7 change note
+
+Checkpoint 7 (actual Ollama tool calling) was approved before implementation and makes
+these changes:
+
+- Adds exactly four fixed read-only tools: `get_animals_summary`,
+  `get_pending_adoptions`, `get_medical_summary`, and `get_donations_summary`.
+- Adds strict server-side tool argument validation and fixed dispatch to existing
+  `RetrievalClient` methods; only pending-adoption and medical tools accept bounded
+  `limit` values (default 10, range 1–20).
+- Adds a bounded orchestration loop: maximum 2 tool rounds, 2 calls per round, 4 total
+  executions, 3 Ollama calls, and a 170-second overall deadline.
+- Uses Ollama 0.6.3's native `tools=` API, assistant `tool_calls` message format, and
+  `role=tool` results with `tool_name`.
+- Unknown tools and invalid arguments become safe model-facing tool errors without calling
+  Java; real retrieval failures fail closed; Ollama errors preserve existing mappings.
+- Adds concise read-only tool-use guidance to the French, English, and Arabic prompts
+  while preserving language detection, persona, and formatting rules.
+- Sets the existing retrieval token default TTL to 120 seconds, its existing maximum;
+  no refresh endpoint or new authentication contract is added, and expired tokens fail
+  closed.
+- Explicitly does **not** change the Java public chat contract, frontend, database schema,
+  Java retrieval endpoint contract, assertion contract, retrieval scopes, or model; it
+  does not add RAG, LangChain, streaming, direct Python → MySQL access, write tools, or new
+  Java endpoints.
+- Updates the Python AI service and tests; the only Java production change is the
+  approved retrieval TTL default configuration.

@@ -7,9 +7,11 @@ from pydantic import ValidationError
 from app.errors import ServiceError
 from app.ollama_client import OllamaError
 from app.prompts import build_system_prompt
-from app.request_context import RequestIdentity
+from app.request_context import RequestIdentity, identity_from_request
+from app.retrieval_client import RetrievalError
 from app.schemas import ChatMessage, ChatRequest, ChatResponse
 from app.security.assertion import InvalidAssertionError, ReplayCacheFullError
+from app.tool_orchestrator import ToolOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -75,9 +77,29 @@ async def chat(request: Request) -> ChatResponse:
         message.model_dump() for message in payload.messages
     )
 
-    client = request.app.state.ollama_client
+    orchestrator = ToolOrchestrator(
+        request.app.state.ollama_client,
+        request.app.state.retrieval_client,
+    )
     try:
-        response, model = await client.chat(messages=ollama_messages)
+        result = await orchestrator.run(
+            messages=ollama_messages,
+            identity=identity_from_request(request),
+        )
+    except ServiceError as exc:
+        logger.warning(
+            "Assistant request failed: code=%s status=%s",
+            exc.code,
+            exc.status_code,
+        )
+        raise
+    except RetrievalError as exc:
+        logger.warning(
+            "Retrieval request failed: code=%s status=%s",
+            exc.code,
+            exc.status_code,
+        )
+        raise ServiceError(exc.status_code, exc.code, exc.detail) from exc
     except OllamaError as exc:
         logger.warning(
             "Ollama request failed: code=%s status=%s",
@@ -86,7 +108,7 @@ async def chat(request: Request) -> ChatResponse:
         )
         raise ServiceError(exc.status_code, exc.code, exc.detail) from exc
 
-    return ChatResponse(response=response, model=model)
+    return ChatResponse(response=result.response, model=result.model)
 
 
 def _validate_messages(messages: list[ChatMessage]) -> None:
