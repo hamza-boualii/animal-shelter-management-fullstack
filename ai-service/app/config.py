@@ -16,6 +16,9 @@ class Settings:
     assertion_audience: str = "rafiq-ai-service"
     assertion_leeway_seconds: float = 5.0
     replay_cache_max_entries: int = 4096
+    java_internal_url: str = "http://127.0.0.1:8081"
+    retrieval_connect_timeout_seconds: float = 3.0
+    retrieval_timeout_seconds: float = 10.0
 
 
 def get_settings() -> Settings:
@@ -30,6 +33,16 @@ def get_settings() -> Settings:
     replay_cache_max_entries = _positive_int(
         "RAFIQ_REPLAY_CACHE_MAX_ENTRIES", 4096
     )
+    java_internal_url = (
+        os.getenv("JAVA_INTERNAL_URL", "http://127.0.0.1:8081").strip()
+        or "http://127.0.0.1:8081"
+    ).rstrip("/")
+    retrieval_connect_timeout_seconds = _positive_float(
+        "JAVA_RETRIEVAL_CONNECT_TIMEOUT_SECONDS", 3.0
+    )
+    retrieval_timeout_seconds = _positive_float(
+        "JAVA_RETRIEVAL_TIMEOUT_SECONDS", 10.0
+    )
     return Settings(
         ollama_url=ollama_url,
         ollama_model=ollama_model,
@@ -43,6 +56,9 @@ def get_settings() -> Settings:
         or "rafiq-ai-service",
         assertion_leeway_seconds=assertion_leeway_seconds,
         replay_cache_max_entries=replay_cache_max_entries,
+        java_internal_url=java_internal_url,
+        retrieval_connect_timeout_seconds=retrieval_connect_timeout_seconds,
+        retrieval_timeout_seconds=retrieval_timeout_seconds,
     )
 
 

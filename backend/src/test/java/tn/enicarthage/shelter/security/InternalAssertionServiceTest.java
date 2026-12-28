@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 
 import javax.crypto.SecretKey;
@@ -22,7 +23,7 @@ public class InternalAssertionServiceTest {
 
     private static final byte[] SECRET = "0123456789abcdef0123456789abcdef"
             .getBytes(StandardCharsets.UTF_8);
-    private static final Instant NOW = Instant.parse("2026-12-14T10:00:00Z");
+    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     private static final byte[] BODY = "{\"messages\":[{\"role\":\"user\",\"content\":\"Bonjour\"}]}"
             .getBytes(StandardCharsets.UTF_8);
 

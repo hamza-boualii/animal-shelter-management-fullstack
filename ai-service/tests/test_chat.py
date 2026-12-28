@@ -1,50 +1,181 @@
+import json
 import time
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.ollama_client import (
+    OllamaChatResult,
     OllamaError,
     OllamaModelNotFoundError,
     OllamaTimeoutError,
+    OllamaToolCall,
     OllamaUnavailableError,
+)
+from app.retrieval_client import (
+    AnimalsSummary,
+    DonationSummary,
+    MedicalCaseItem,
+    MedicalSummary,
+    PendingAdoptionItem,
+    PendingAdoptions,
+    RetrievalError,
 )
 from app.security.assertion import AssertionVerifier, ReplayCache
 from tests.helpers import json_bytes, make_assertion, make_none_assertion
 
 _AUTO = object()
+_RETRIEVAL_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"
 
 
 class EchoClient:
     def __init__(self):
         self.calls = []
 
-    async def chat(self, messages, model=None):
-        self.calls.append({"messages": messages, "model": model})
-        return "Bonjour depuis Rafiq", model or "rafiq"
+    async def chat(
+        self,
+        messages,
+        model=None,
+        *,
+        tools=None,
+        timeout_seconds=None,
+    ):
+        self.calls.append(
+            {
+                "messages": messages,
+                "model": model,
+                "tools": tools,
+                "timeout_seconds": timeout_seconds,
+            }
+        )
+        return OllamaChatResult(
+            content="Bonjour depuis Rafiq",
+            tool_calls=(),
+            model=model or "rafiq",
+        )
 
 
 class UnavailableChatClient:
-    async def chat(self, messages, model=None):
+    async def chat(self, messages, model=None, **kwargs):
         raise OllamaUnavailableError()
 
 
 class TimeoutChatClient:
-    async def chat(self, messages, model=None):
+    async def chat(self, messages, model=None, **kwargs):
         raise OllamaTimeoutError()
 
 
 class MissingModelChatClient:
-    async def chat(self, messages, model=None):
+    async def chat(self, messages, model=None, **kwargs):
         raise OllamaModelNotFoundError(model or "rafiq")
 
 
 class EmptyResponseChatClient:
-    async def chat(self, messages, model=None):
+    async def chat(self, messages, model=None, **kwargs):
         raise OllamaError(
             "Ollama returned an empty response.",
             502,
             "ollama_invalid_response",
+        )
+
+
+class FakeRetrievalClient:
+    def __init__(self, error=None):
+        self.calls = []
+        self.error = error
+
+    async def _record(self, method, token, limit=None):
+        self.calls.append((method, token, limit))
+        if self.error is not None:
+            raise self.error
+
+    async def animals_summary(self, retrieval_token):
+        await self._record("animals_summary", retrieval_token)
+        return AnimalsSummary(
+            total=3,
+            by_status={"DISPONIBLE": 2, "ADOPTE": 1},
+        )
+
+    async def pending_adoptions(self, retrieval_token, limit=10):
+        await self._record("pending_adoptions", retrieval_token, limit)
+        return PendingAdoptions(
+            pending_count=1,
+            returned_count=1,
+            items=[
+                PendingAdoptionItem(
+                    id=9,
+                    animal_id=3,
+                    animal_name="Milo",
+                    animal_species="CHAT",
+                    request_date="2026-12-01",
+                )
+            ],
+        )
+
+    async def medical_summary(self, retrieval_token, limit=10):
+        await self._record("medical_summary", retrieval_token, limit)
+        return MedicalSummary(
+            total_cases=1,
+            with_active_treatment=1,
+            with_allergies=0,
+            sterilised=1,
+            items=[
+                MedicalCaseItem(
+                    animal_id=7,
+                    animal_name="Nina",
+                    treatments="Antibiotiques",
+                    allergies=None,
+                    sterilised=True,
+                )
+            ],
+        )
+
+    async def donation_summary(self, retrieval_token):
+        await self._record("donation_summary", retrieval_token)
+        return DonationSummary(
+            total_donations=3,
+            money_donations=2,
+            in_kind_donations=1,
+            total_money_amount=Decimal("125.50"),
+        )
+
+
+class ToolBackedChatClient:
+    def __init__(self):
+        self.calls = []
+
+    async def chat(
+        self,
+        messages,
+        model=None,
+        *,
+        tools=None,
+        timeout_seconds=None,
+    ):
+        self.calls.append(
+            {
+                "messages": messages,
+                "model": model,
+                "tools": tools,
+                "timeout_seconds": timeout_seconds,
+            }
+        )
+        if len(self.calls) == 1:
+            return OllamaChatResult(
+                content="",
+                tool_calls=(
+                    OllamaToolCall(
+                        name="get_animals_summary",
+                        arguments={},
+                    ),
+                ),
+                model="rafiq:latest",
+            )
+        return OllamaChatResult(
+            content="Nous avons 3 animaux.",
+            tool_calls=(),
+            model="rafiq:latest",
         )
 
 
@@ -55,6 +186,8 @@ def post_chat(
     token=_AUTO,
     include_assertion=True,
     raw_body=None,
+    retrieval_token=_RETRIEVAL_TOKEN,
+    include_retrieval=True,
 ):
     raw = raw_body if raw_body is not None else json_bytes(body)
     headers = {"Content-Type": "application/json"}
@@ -64,6 +197,8 @@ def post_chat(
             if token is _AUTO
             else token
         )
+    if include_retrieval:
+        headers["X-Rafiq-Retrieval-Token"] = retrieval_token
     return TestClient(app).post("/chat", content=raw, headers=headers)
 
 
@@ -96,6 +231,90 @@ def test_chat_returns_response_and_passes_messages():
     assert [item["content"] for item in sent[1:]] == [
         item["content"] for item in history
     ]
+
+
+def test_chat_requires_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+        include_retrieval=False,
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid retrieval context.",
+        "code": "invalid_retrieval_context",
+    }
+
+
+def test_chat_rejects_malformed_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+        retrieval_token="not-a-jwt",
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_retrieval_context"
+
+
+def test_chat_rejects_duplicate_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+    raw = json_bytes({"messages": [{"role": "user", "content": "Bonjour"}]})
+    headers = {
+        "Content-Type": "application/json",
+        "X-Rafiq-Assertion": make_assertion(
+            app.state.settings.internal_jwt_secret, raw
+        ),
+        "X-Rafiq-Retrieval-Token": _RETRIEVAL_TOKEN,
+    }
+
+    response = TestClient(app).post(
+        "/chat",
+        content=raw,
+        headers=[*headers.items(),
+                 ("X-Rafiq-Retrieval-Token", _RETRIEVAL_TOKEN)],
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_retrieval_context"
+
+
+def test_chat_retains_verified_identity_and_retrieval_token_server_side():
+    app = create_app()
+    fake_client = EchoClient()
+    app.state.ollama_client = fake_client
+    captured = {}
+
+    @app.middleware("http")
+    async def capture_identity(request, call_next):
+        response = await call_next(request)
+        captured["identity"] = getattr(request.state, "identity", None)
+        return response
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+    )
+
+    assert response.status_code == 200
+    identity = captured["identity"]
+    assert identity is not None
+    assert identity.personnel_id == 1
+    assert identity.role == "PERSONNEL"
+    assert identity.retrieval_token == _RETRIEVAL_TOKEN
+    assert _RETRIEVAL_TOKEN not in repr(identity)
+
+    sent = fake_client.calls[0]["messages"]
+    assert all(_RETRIEVAL_TOKEN not in item["content"] for item in sent)
+    assert _RETRIEVAL_TOKEN not in response.text
 
 
 def test_chat_uses_english_system_prompt_for_english_message():
@@ -582,6 +801,93 @@ def test_chat_returns_502_when_ollama_response_is_empty():
 
     assert response.status_code == 502
     assert response.json()["code"] == "ollama_invalid_response"
+
+
+def test_chat_executes_tool_through_verified_identity_and_hides_it():
+    app = create_app()
+    fake_ollama = ToolBackedChatClient()
+    fake_retrieval = FakeRetrievalClient()
+    app.state.ollama_client = fake_ollama
+    app.state.retrieval_client = fake_retrieval
+
+    response = post_chat(
+        app, {"messages": [{"role": "user", "content": "Combien d'animaux ?"}]}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "response": "Nous avons 3 animaux.",
+        "model": "rafiq:latest",
+    }
+    assert len(fake_ollama.calls) == 2
+    assert fake_ollama.calls[0]["tools"] is not None
+    assert fake_retrieval.calls == [
+        ("animals_summary", _RETRIEVAL_TOKEN, None)
+    ]
+
+    sent = fake_ollama.calls[1]["messages"]
+    assert sent[-2]["role"] == "assistant"
+    assert sent[-2]["tool_calls"] == [
+        {"function": {"name": "get_animals_summary", "arguments": {}}}
+    ]
+    assert sent[-1]["role"] == "tool"
+    assert sent[-1]["tool_name"] == "get_animals_summary"
+    payload = json.loads(sent[-1]["content"])
+    assert payload == {
+        "ok": True,
+        "data": {
+            "total": 3,
+            "byStatus": {"DISPONIBLE": 2, "ADOPTE": 1},
+        },
+    }
+    assert _RETRIEVAL_TOKEN not in response.text
+    assert _RETRIEVAL_TOKEN not in json.dumps(fake_ollama.calls)
+
+
+def test_chat_returns_tool_final_response_for_english_and_arabic():
+    for message in (
+        "How many animals are in the shelter?",
+        "كم عدد الحيوانات في الملجأ؟",
+    ):
+        app = create_app()
+        fake_ollama = ToolBackedChatClient()
+        fake_retrieval = FakeRetrievalClient()
+        app.state.ollama_client = fake_ollama
+        app.state.retrieval_client = fake_retrieval
+
+        response = post_chat(
+            app, {"messages": [{"role": "user", "content": message}]}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["response"] == "Nous avons 3 animaux."
+        assert len(fake_retrieval.calls) == 1
+
+
+def test_chat_fails_closed_when_retrieval_is_rejected():
+    app = create_app()
+    fake_ollama = ToolBackedChatClient()
+    fake_retrieval = FakeRetrievalClient(
+        error=RetrievalError(
+            "retrieval_auth_failed",
+            "The retrieval credential was rejected.",
+            502,
+        )
+    )
+    app.state.ollama_client = fake_ollama
+    app.state.retrieval_client = fake_retrieval
+
+    response = post_chat(
+        app, {"messages": [{"role": "user", "content": "Combien d'animaux ?"}]}
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "The retrieval credential was rejected.",
+        "code": "retrieval_auth_failed",
+    }
+    assert len(fake_ollama.calls) == 1
+    assert _RETRIEVAL_TOKEN not in response.text
 
 
 def test_chat_returns_503_when_replay_cache_is_full():

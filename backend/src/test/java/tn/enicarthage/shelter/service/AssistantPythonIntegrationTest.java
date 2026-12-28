@@ -22,7 +22,8 @@ import tn.enicarthage.shelter.model.Personnel;
  * Opt-in live check against a running Python AI service.
  *
  * Enable with RAFIQ_PYTHON_INTEGRATION=1, RAFIQ_INTERNAL_JWT_SECRET set to
- * the same value used by Python, and PYTHON_AI_URL pointing at the service.
+ * the same value used by Python, RAFIQ_RETRIEVAL_JWT_SECRET set for Java, and
+ * PYTHON_AI_URL pointing at the service.
  * The regular unit suite skips this class.
  */
 @EnabledIfEnvironmentVariable(named = "RAFIQ_PYTHON_INTEGRATION", matches = "1")
