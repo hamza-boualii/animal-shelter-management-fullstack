@@ -131,6 +131,28 @@ if not defined RAFIQ_INTERNAL_JWT_SECRET (
 echo [OK] Shared internal AI service secret is configured.
 echo.
 
+rem ---- Retrieval signing secret ------------------------------------------
+rem Python -> Java retrieval tokens use their own secret, separate from the
+rem Java <-> Python assertion secret. Python only transports the token, so only
+rem Java needs this value. A fresh value is generated per launch when the
+rem operator has not supplied one and is never written to disk or printed.
+if not defined RAFIQ_RETRIEVAL_JWT_SECRET (
+    for /f "usebackq delims=" %%S in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$b=New-Object byte[] 32; $r=[Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); [Convert]::ToBase64String($b).TrimEnd('=').Replace('+','-').Replace('/','_')"`) do set "RAFIQ_RETRIEVAL_JWT_SECRET=%%S"
+)
+
+if not defined RAFIQ_RETRIEVAL_JWT_SECRET (
+    echo [ERROR] Could not configure the retrieval signing secret.
+    echo         Set RAFIQ_RETRIEVAL_JWT_SECRET in the environment and retry.
+    echo.
+    pause
+    exit /b 1
+)
+
+if not defined JAVA_INTERNAL_URL set "JAVA_INTERNAL_URL=http://127.0.0.1:8081"
+
+echo [OK] Retrieval signing secret and internal URL are configured.
+echo.
+
 rem ---- MySQL preflight --------------------------------------------------
 echo Checking MySQL...
 

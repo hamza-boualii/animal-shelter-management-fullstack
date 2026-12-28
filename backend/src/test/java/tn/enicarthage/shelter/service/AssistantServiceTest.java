@@ -47,10 +47,14 @@ import tn.enicarthage.shelter.dto.AssistantStatusResponse;
 import tn.enicarthage.shelter.model.Personnel;
 import tn.enicarthage.shelter.model.PersonnelSession;
 import tn.enicarthage.shelter.security.InternalAssertionService;
+import tn.enicarthage.shelter.security.RetrievalScopes;
+import tn.enicarthage.shelter.security.RetrievalTokenService;
 
 public class AssistantServiceTest {
 
     private static final byte[] SECRET = "fedcba9876543210fedcba9876543210"
+            .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] RETRIEVAL_SECRET = "0123456789abcdef0123456789abcdef"
             .getBytes(StandardCharsets.UTF_8);
 
     private FakePython python;
@@ -112,6 +116,21 @@ public class AssistantServiceTest {
                 claims.get("req", String.class));
         assertEquals(60, claims.getExpiration().toInstant().getEpochSecond()
                 - claims.getIssuedAt().toInstant().getEpochSecond());
+
+        String retrievalToken = captured.headers.get("x-rafiq-retrieval-token");
+        assertNotNull(retrievalToken);
+        Claims retrievalClaims = parseRetrieval(retrievalToken);
+        assertEquals("rafiq-java", retrievalClaims.getIssuer());
+        assertEquals(java.util.Set.of("rafiq-java-retrieval"),
+                retrievalClaims.getAudience());
+        assertEquals("7", retrievalClaims.getSubject());
+        assertEquals("PERSONNEL", retrievalClaims.get("role", String.class));
+        assertEquals(RetrievalScopes.ASSISTANT_READ,
+                java.util.Set.of(retrievalClaims.get("scope", String.class).split(" ")));
+        assertEquals(60, retrievalClaims.getExpiration().toInstant().getEpochSecond()
+                - retrievalClaims.getIssuedAt().toInstant().getEpochSecond());
+        assertFalse(new String(captured.body, StandardCharsets.UTF_8)
+                .contains(retrievalToken));
     }
 
     @Test
@@ -328,6 +347,23 @@ public class AssistantServiceTest {
     }
 
     @Test
+    void missingRetrievalSecretFailsClosedBeforeCallingPython() {
+        Supplier<InternalAssertionService> assertion =
+                () -> new InternalAssertionService(SECRET, 60);
+        Supplier<RetrievalTokenService> retrieval = () -> {
+            throw new IllegalStateException("RAFIQ_RETRIEVAL_JWT_SECRET is missing");
+        };
+        AssistantService service = new AssistantService(
+                httpClient(), python.baseUrl(), assertion, retrieval);
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.discuter(request(message("user", "Bonjour")), personnel()));
+
+        assertEquals("Le service IA est temporairement indisponible.", error.getMessage());
+        assertEquals(0, python.calls.get());
+    }
+
+    @Test
     void statusMapsHealthyPythonHealth() {
         python.healthBody = "{\"status\":\"ok\",\"service\":\"up\",\"ollama\":\"up\","
                 + "\"model\":\"rafiq:latest\",\"detail\":null}";
@@ -365,7 +401,8 @@ public class AssistantServiceTest {
 
     private AssistantService service() {
         return new AssistantService(httpClient(), python.baseUrl(),
-                () -> new InternalAssertionService(SECRET, 60));
+                () -> new InternalAssertionService(SECRET, 60),
+                () -> new RetrievalTokenService(RETRIEVAL_SECRET, 60));
     }
 
     private static HttpClient httpClient() {
@@ -407,6 +444,15 @@ public class AssistantServiceTest {
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(assertion)
+                .getPayload();
+    }
+
+    private static Claims parseRetrieval(String token) {
+        SecretKey key = Keys.hmacShaKeyFor(RETRIEVAL_SECRET);
+        return Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
                 .getPayload();
     }
 

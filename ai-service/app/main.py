@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.errors import ServiceError
 from app.ollama_client import OllamaClient
+from app.retrieval_client import RetrievalClient
 from app.routes.chat import router as chat_router
 from app.routes.health import router as health_router
 from app.security.assertion import AssertionVerifier, ReplayCache
@@ -17,6 +18,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         base_url=settings.ollama_url,
         default_model=settings.ollama_model,
         timeout_seconds=settings.request_timeout_seconds,
+    )
+    app.state.retrieval_client = RetrievalClient(
+        base_url=settings.java_internal_url,
+        connect_timeout_seconds=settings.retrieval_connect_timeout_seconds,
+        timeout_seconds=settings.retrieval_timeout_seconds,
     )
     replay_cache = ReplayCache(settings.replay_cache_max_entries)
     app.state.replay_cache = replay_cache

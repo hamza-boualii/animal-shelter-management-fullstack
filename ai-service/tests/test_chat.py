@@ -13,6 +13,7 @@ from app.security.assertion import AssertionVerifier, ReplayCache
 from tests.helpers import json_bytes, make_assertion, make_none_assertion
 
 _AUTO = object()
+_RETRIEVAL_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"
 
 
 class EchoClient:
@@ -55,6 +56,8 @@ def post_chat(
     token=_AUTO,
     include_assertion=True,
     raw_body=None,
+    retrieval_token=_RETRIEVAL_TOKEN,
+    include_retrieval=True,
 ):
     raw = raw_body if raw_body is not None else json_bytes(body)
     headers = {"Content-Type": "application/json"}
@@ -64,6 +67,8 @@ def post_chat(
             if token is _AUTO
             else token
         )
+    if include_retrieval:
+        headers["X-Rafiq-Retrieval-Token"] = retrieval_token
     return TestClient(app).post("/chat", content=raw, headers=headers)
 
 
@@ -96,6 +101,90 @@ def test_chat_returns_response_and_passes_messages():
     assert [item["content"] for item in sent[1:]] == [
         item["content"] for item in history
     ]
+
+
+def test_chat_requires_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+        include_retrieval=False,
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid retrieval context.",
+        "code": "invalid_retrieval_context",
+    }
+
+
+def test_chat_rejects_malformed_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+        retrieval_token="not-a-jwt",
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_retrieval_context"
+
+
+def test_chat_rejects_duplicate_retrieval_context():
+    app = create_app()
+    app.state.ollama_client = EchoClient()
+    raw = json_bytes({"messages": [{"role": "user", "content": "Bonjour"}]})
+    headers = {
+        "Content-Type": "application/json",
+        "X-Rafiq-Assertion": make_assertion(
+            app.state.settings.internal_jwt_secret, raw
+        ),
+        "X-Rafiq-Retrieval-Token": _RETRIEVAL_TOKEN,
+    }
+
+    response = TestClient(app).post(
+        "/chat",
+        content=raw,
+        headers=[*headers.items(),
+                 ("X-Rafiq-Retrieval-Token", _RETRIEVAL_TOKEN)],
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_retrieval_context"
+
+
+def test_chat_retains_verified_identity_and_retrieval_token_server_side():
+    app = create_app()
+    fake_client = EchoClient()
+    app.state.ollama_client = fake_client
+    captured = {}
+
+    @app.middleware("http")
+    async def capture_identity(request, call_next):
+        response = await call_next(request)
+        captured["identity"] = getattr(request.state, "identity", None)
+        return response
+
+    response = post_chat(
+        app,
+        {"messages": [{"role": "user", "content": "Bonjour"}]},
+    )
+
+    assert response.status_code == 200
+    identity = captured["identity"]
+    assert identity is not None
+    assert identity.personnel_id == 1
+    assert identity.role == "PERSONNEL"
+    assert identity.retrieval_token == _RETRIEVAL_TOKEN
+    assert _RETRIEVAL_TOKEN not in repr(identity)
+
+    sent = fake_client.calls[0]["messages"]
+    assert all(_RETRIEVAL_TOKEN not in item["content"] for item in sent)
+    assert _RETRIEVAL_TOKEN not in response.text
 
 
 def test_chat_uses_english_system_prompt_for_english_message():

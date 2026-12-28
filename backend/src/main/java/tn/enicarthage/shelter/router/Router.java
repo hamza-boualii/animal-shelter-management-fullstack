@@ -27,9 +27,13 @@ import tn.enicarthage.shelter.dto.DonRequest;
 import tn.enicarthage.shelter.dto.DossierMedicalPublicResponse;
 import tn.enicarthage.shelter.dto.DossierMedicalRequest;
 import tn.enicarthage.shelter.dto.LoginRequest;
+import tn.enicarthage.shelter.exception.ForbiddenException;
 import tn.enicarthage.shelter.exception.ResourceNotFoundException;
 import tn.enicarthage.shelter.model.DossierMedical;
 import tn.enicarthage.shelter.model.Personnel;
+import tn.enicarthage.shelter.security.InternalRetrievalGuard;
+import tn.enicarthage.shelter.security.RetrievalScopes;
+import tn.enicarthage.shelter.service.AssistantRetrievalService;
 import tn.enicarthage.shelter.service.ImageUploadService;
 import tn.enicarthage.shelter.service.PersonnelService;
 import tn.enicarthage.shelter.util.MultipartUtil;
@@ -37,11 +41,13 @@ import tn.enicarthage.shelter.util.MultipartUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.function.Supplier;
 
 public class Router {
 
@@ -78,6 +84,19 @@ public class Router {
     private final ImageUploadService imageUploadService = new ImageUploadService();
     private final PersonnelService personnelService = new PersonnelService();
     private final DossierMedicalDAO dossierMedicalDAO = new DossierMedicalDAO();
+    private final Supplier<InternalRetrievalGuard> internalRetrievalGuardSupplier;
+    private final AssistantRetrievalService assistantRetrievalService;
+
+    public Router() {
+        this(InternalRetrievalGuard::fromEnvironment,
+                new AssistantRetrievalService());
+    }
+
+    Router(Supplier<InternalRetrievalGuard> internalRetrievalGuardSupplier,
+            AssistantRetrievalService assistantRetrievalService) {
+        this.internalRetrievalGuardSupplier = internalRetrievalGuardSupplier;
+        this.assistantRetrievalService = assistantRetrievalService;
+    }
 
     public void dispatcher(HttpExchange exchange) throws IOException {
         String methode = exchange.getRequestMethod();
@@ -98,6 +117,8 @@ public class Router {
             envoyer(exchange, reponse.statut(), reponse.contentType(), reponse.corps());
         } catch (ResourceNotFoundException e) {
             envoyerJson(exchange, 404, messageErreur(e));
+        } catch (ForbiddenException e) {
+            envoyerJson(exchange, 403, messageErreur(e));
         } catch (SecurityException e) {
             envoyerJson(exchange, 401, messageErreur(e));
         } catch (IllegalStateException e) {
@@ -132,6 +153,8 @@ public class Router {
                 return routesDossiersMedicaux(methode, segments, exchange);
             case "dons":
                 return routesDons(methode, segments, exchange);
+            case "internal":
+                return routesInternal(methode, segments, exchange);
             default:
                 throw new ResourceNotFoundException("Route inconnue : /" + segments[1]);
         }
@@ -432,6 +455,86 @@ public class Router {
         }
 
         throw new ResourceNotFoundException("Route inconnue : /" + String.join("/", segments));
+    }
+
+    private Reponse routesInternal(String methode, String[] segments, HttpExchange exchange) {
+        if (segments.length != 5 || !"assistant".equals(segments[2])) {
+            throw new ResourceNotFoundException(
+                    "Route inconnue : /" + String.join("/", segments));
+        }
+        if (!"GET".equals(methode)) {
+            throw new IllegalArgumentException(
+                    "Methode non supportee : " + methode + " /internal/assistant");
+        }
+
+        String ressource = segments[3];
+        String action = segments[4];
+        String operation = ressource + "/" + action;
+        String portee = porteeInterne(operation);
+
+        InternalRetrievalGuard guard;
+        try {
+            guard = internalRetrievalGuardSupplier.get();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Service interne indisponible.", e);
+        }
+        guard.authorize(
+                exchange.getRequestHeaders().getFirst(InternalRetrievalGuard.HEADER),
+                portee);
+
+        return switch (operation) {
+            case "animals/summary" -> new Reponse(200,
+                    gson.toJson(assistantRetrievalService.animalsSummary()));
+            case "adoptions/pending" -> new Reponse(200,
+                    gson.toJson(assistantRetrievalService.pendingAdoptions(
+                            lireLimite(exchange))));
+            case "medical/summary" -> new Reponse(200,
+                    gson.toJson(assistantRetrievalService.medicalSummary(
+                            lireLimite(exchange))));
+            case "donations/summary" -> new Reponse(200,
+                    gson.toJson(assistantRetrievalService.donationSummary()));
+            default -> throw new ResourceNotFoundException("Route interne inconnue.");
+        };
+    }
+
+    private String porteeInterne(String operation) {
+        return switch (operation) {
+            case "animals/summary" -> RetrievalScopes.ANIMALS_READ;
+            case "adoptions/pending" -> RetrievalScopes.ADOPTIONS_READ;
+            case "medical/summary" -> RetrievalScopes.MEDICAL_READ;
+            case "donations/summary" -> RetrievalScopes.DONATIONS_READ;
+            default -> throw new ResourceNotFoundException("Route interne inconnue.");
+        };
+    }
+
+    private int lireLimite(HttpExchange exchange) {
+        String query = exchange.getRequestURI().getRawQuery();
+        if (query == null || query.isBlank()) {
+            return AssistantRetrievalService.DEFAULT_LIST_ITEMS;
+        }
+
+        for (String part : query.split("&")) {
+            int separator = part.indexOf('=');
+            String nom = separator < 0 ? part : part.substring(0, separator);
+            if (!"limit".equals(nom)) {
+                continue;
+            }
+            String valeurBrute = separator < 0
+                    ? ""
+                    : URLDecoder.decode(part.substring(separator + 1),
+                            StandardCharsets.UTF_8);
+            int valeur;
+            try {
+                valeur = Integer.parseInt(valeurBrute);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Parametre limit invalide.");
+            }
+            if (valeur < 1) {
+                throw new IllegalArgumentException("Parametre limit invalide.");
+            }
+            return AssistantRetrievalService.clampLimit(valeur);
+        }
+        return AssistantRetrievalService.DEFAULT_LIST_ITEMS;
     }
 
     private Reponse routesUploads(String methode, String[] segments, HttpExchange exchange)

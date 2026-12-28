@@ -29,6 +29,8 @@ import tn.enicarthage.shelter.dto.AssistantMessage;
 import tn.enicarthage.shelter.dto.AssistantStatusResponse;
 import tn.enicarthage.shelter.model.Personnel;
 import tn.enicarthage.shelter.security.InternalAssertionService;
+import tn.enicarthage.shelter.security.RetrievalScopes;
+import tn.enicarthage.shelter.security.RetrievalTokenService;
 
 public class AssistantService {
 
@@ -46,6 +48,7 @@ public class AssistantService {
     private final HttpClient httpClient;
     private final String baseUrl;
     private final Supplier<InternalAssertionService> assertionSupplier;
+    private final Supplier<RetrievalTokenService> retrievalSupplier;
 
     public AssistantService() {
         this(
@@ -53,15 +56,24 @@ public class AssistantService {
                         .connectTimeout(AssistantConfig.connectTimeout())
                         .build(),
                 AssistantConfig.baseUrl(),
-                InternalAssertionService::fromEnvironment
+                InternalAssertionService::fromEnvironment,
+                RetrievalTokenService::fromEnvironment
         );
     }
 
     AssistantService(HttpClient httpClient, String baseUrl,
             Supplier<InternalAssertionService> assertionSupplier) {
+        this(httpClient, baseUrl, assertionSupplier,
+                RetrievalTokenService::fromEnvironment);
+    }
+
+    AssistantService(HttpClient httpClient, String baseUrl,
+            Supplier<InternalAssertionService> assertionSupplier,
+            Supplier<RetrievalTokenService> retrievalSupplier) {
         this.httpClient = httpClient;
         this.baseUrl = baseUrl;
         this.assertionSupplier = assertionSupplier;
+        this.retrievalSupplier = retrievalSupplier;
     }
 
     public AssistantChatResponse discuter(AssistantChatRequest request, Personnel personnel) {
@@ -166,6 +178,14 @@ public class AssistantService {
             throw new AssistantFailure("configuration", Level.SEVERE, null, null, e);
         }
 
+        String retrievalToken;
+        try {
+            retrievalToken = retrievalSupplier.get()
+                    .mint(personnelId, RetrievalScopes.ASSISTANT_READ);
+        } catch (RuntimeException e) {
+            throw new AssistantFailure("configuration", Level.SEVERE, null, null, e);
+        }
+
         URI uri;
         try {
             uri = uriService("/chat");
@@ -179,6 +199,7 @@ public class AssistantService {
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .header("X-Rafiq-Assertion", assertion)
+                .header("X-Rafiq-Retrieval-Token", retrievalToken)
                 .header("X-Rafiq-Request-Id", requestId)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(corps))
                 .build();
