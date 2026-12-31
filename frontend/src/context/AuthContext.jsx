@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/authApi';
 import { ROLES } from '../utils/constantes';
+import { connecterCompte } from '../utils/authLogin';
 import { AuthContext } from './AuthContextDefinition';
 
 const STORAGE_KEY = 'rafiq_session';
@@ -80,25 +81,12 @@ export function AuthProvider({ children }) {
     setChargement(true);
     setErreur(null);
     try {
-      let reponse;
-      if (typeCompte === ROLES.PERSONNEL) {
-        reponse = await authApi.connecterPersonnel(identifiant, motDePasse);
-      } else if (typeCompte === ROLES.ADOPTANT) {
-        reponse = await authApi.connecterAdoptant(identifiant, motDePasse);
-      } else {
-        const tentatives = identifiant.includes('@')
-          ? [authApi.connecterAdoptant, authApi.connecterPersonnel]
-          : [authApi.connecterPersonnel, authApi.connecterAdoptant];
-        try {
-          reponse = await tentatives[0](identifiant, motDePasse);
-        } catch (erreurPrincipale) {
-          try {
-            reponse = await tentatives[1](identifiant, motDePasse);
-          } catch {
-            throw erreurPrincipale;
-          }
-        }
-      }
+      const reponse = await connecterCompte({
+        identifiant,
+        motDePasse,
+        typeCompte,
+        authApi,
+      });
       setUtilisateur(reponse);
       return reponse;
     } catch (err) {

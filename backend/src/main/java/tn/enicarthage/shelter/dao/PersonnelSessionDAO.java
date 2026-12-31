@@ -14,18 +14,23 @@ import tn.enicarthage.shelter.security.SessionTokens;
 public class PersonnelSessionDAO {
 
     public void create(int personnelId, String tokenHash) {
+        try (Connection connection = DatabaseConnection.getConnection()) {
+            create(connection, personnelId, tokenHash);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la creation de la session.", e);
+        }
+    }
+
+    public void create(Connection connection, int personnelId, String tokenHash)
+            throws SQLException {
         String sql = "INSERT INTO personnel_session (personnel_id, token_hash, expires_at) "
                 + "VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? HOUR))";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, personnelId);
             statement.setString(2, tokenHash);
             statement.setLong(3, SessionTokens.SESSION_TTL.toHours());
             statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la creation de la session.", e);
         }
     }
 
@@ -64,16 +69,31 @@ public class PersonnelSessionDAO {
         }
     }
 
+    public int revokeAllForPersonnel(Connection connection, int personnelId)
+            throws SQLException {
+        String sql = "UPDATE personnel_session SET revoked_at = UTC_TIMESTAMP() "
+                + "WHERE personnel_id = ? AND revoked_at IS NULL";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, personnelId);
+            return statement.executeUpdate();
+        }
+    }
+
     public int deleteExpiredOrRevoked() {
+        try (Connection connection = DatabaseConnection.getConnection()) {
+            return deleteExpiredOrRevoked(connection);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors du nettoyage des sessions.", e);
+        }
+    }
+
+    public int deleteExpiredOrRevoked(Connection connection) throws SQLException {
         String sql = "DELETE FROM personnel_session "
                 + "WHERE expires_at <= UTC_TIMESTAMP() OR revoked_at IS NOT NULL";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             return statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors du nettoyage des sessions.", e);
         }
     }
 

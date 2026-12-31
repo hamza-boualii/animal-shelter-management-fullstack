@@ -27,14 +27,29 @@ echo            R A F I Q
 echo =====================================
 echo.
 
-rem ---- Preflight checks -------------------------------------------------
-if not exist "%JAR%" (
-    echo [ERROR] Backend JAR was not found:
-    echo         %JAR%
+rem ---- Build latest backend artifact ------------------------------------
+echo Building Rafiq backend from current source...
+
+pushd "%BACKEND_DIR%" >nul
+call mvn -q -DskipTests clean package
+set "BACKEND_BUILD_EXIT=%ERRORLEVEL%"
+popd >nul
+
+if not "%BACKEND_BUILD_EXIT%"=="0" (
+    echo [ERROR] Backend build failed. Startup aborted; the old JAR was not launched.
     echo.
-    echo         Build it first using:
+    echo         Check the Maven output above, then retry from the repository root:
     echo         cd backend
     echo         mvn package
+    echo.
+    pause
+    exit /b 1
+)
+
+rem ---- Preflight checks -------------------------------------------------
+if not exist "%JAR%" (
+    echo [ERROR] Backend JAR was not produced by the build:
+    echo         %JAR%
     echo.
     pause
     exit /b 1

@@ -62,7 +62,9 @@ async function requete(path, options = {}) {
 
   if (!reponse.ok) {
     const message = donnees?.erreur ?? texte ?? `Erreur HTTP ${reponse.status}`;
-    throw new Error(message);
+    const erreur = new Error(message);
+    erreur.status = reponse.status;
+    throw erreur;
   }
 
   return donnees;

@@ -29,8 +29,10 @@ public class PasswordHasherTest {
     @Test
     void identicalPasswordsUseDifferentSalts() {
         char[] password = "CorrectHorseBatteryStaple".toCharArray();
-        PasswordHasher.PasswordHash first = PasswordHasher.hash(password, 1_000);
-        PasswordHasher.PasswordHash second = PasswordHasher.hash(password, 1_000);
+        PasswordHasher.PasswordHash first = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+        PasswordHasher.PasswordHash second = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
 
         assertNotEquals(HexFormat.of().formatHex(first.salt()),
                 HexFormat.of().formatHex(second.salt()));
@@ -41,7 +43,8 @@ public class PasswordHasherTest {
     @Test
     void correctPasswordIsAccepted() {
         char[] password = "CorrectHorseBatteryStaple".toCharArray();
-        PasswordHasher.PasswordHash hash = PasswordHasher.hash(password, 1_000);
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
 
         assertTrue(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
                 hash.salt(), hash.hash()));
@@ -50,7 +53,7 @@ public class PasswordHasherTest {
     @Test
     void incorrectPasswordIsRejected() {
         PasswordHasher.PasswordHash hash = PasswordHasher.hash(
-                "CorrectHorseBatteryStaple".toCharArray(), 1_000);
+                "CorrectHorseBatteryStaple".toCharArray(), PasswordHasher.MIN_ITERATIONS);
 
         assertFalse(PasswordHasher.verify("wrong-password".toCharArray(), hash.algorithm(),
                 hash.iterations(), hash.salt(), hash.hash()));
@@ -59,7 +62,7 @@ public class PasswordHasherTest {
     @Test
     void tamperedSaltOrHashIsRejected() {
         PasswordHasher.PasswordHash hash = PasswordHasher.hash(
-                "CorrectHorseBatteryStaple".toCharArray(), 1_000);
+                "CorrectHorseBatteryStaple".toCharArray(), PasswordHasher.MIN_ITERATIONS);
 
         byte[] tamperedSalt = hash.salt().clone();
         tamperedSalt[0] ^= 0x01;
@@ -70,6 +73,84 @@ public class PasswordHasherTest {
         tamperedHash[0] ^= 0x01;
         assertFalse(PasswordHasher.verify("CorrectHorseBatteryStaple".toCharArray(),
                 hash.algorithm(), hash.iterations(), hash.salt(), tamperedHash));
+    }
+
+    @Test
+    void missingOrIncompleteStoredCredentialIsRejected() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+
+        assertFalse(PasswordHasher.verify(password, null, hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "   ", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                null, hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                hash.salt(), null));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), 0,
+                hash.salt(), hash.hash()));
+    }
+
+    @Test
+    void iterationsBelowMigrationMinimumAreRejected() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(),
+                PasswordHasher.MIN_ITERATIONS - 1, hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), -1,
+                hash.salt(), hash.hash()));
+    }
+
+    @Test
+    void saltMustBeExactlyConfiguredLength() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                new byte[0], hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                new byte[PasswordHasher.SALT_BYTES - 1], hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                new byte[PasswordHasher.SALT_BYTES + 1], hash.hash()));
+    }
+
+    @Test
+    void hashMustBeExactlyConfiguredLength() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                hash.salt(), new byte[0]));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                hash.salt(), new byte[PasswordHasher.KEY_BYTES - 1]));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                hash.salt(), new byte[PasswordHasher.KEY_BYTES + 1]));
+    }
+
+    @Test
+    void algorithmNameMustMatchExactly() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(
+                password, PasswordHasher.MIN_ITERATIONS);
+
+        assertFalse(PasswordHasher.verify(password, "pbkdf2withhmacsha256", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "PBKDF2WITHHMACSHA256", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "PBKDF2WithHmacSHA1", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "legacy-plaintext", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm() + " ", hash.iterations(),
+                hash.salt(), hash.hash()));
     }
 
     @Test

@@ -95,7 +95,7 @@ export default function EquipePersonnelPage() {
             <div className="p-4 bg-brand-surface rounded-2xl border border-brand-burnt/15 space-y-1.5">
               <h3 className="font-bold text-brand-burnt text-sm">1. Provisionnement interne des comptes</h3>
               <p className="text-xs leading-relaxed text-brand-dark/80">
-                Conformément aux spécifications du projet Rafiq et aux exigences de sécurité du refuge, <strong>les comptes du personnel ne peuvent pas être créés librement via une interface publique</strong>. Ils sont provisionnés directement dans la table relationnelle <code>personnel</code> par l’administration du refuge.
+                Conformément aux spécifications du projet Rafiq et aux exigences de sécurité du refuge, <strong>les comptes du personnel ne peuvent pas être créés librement via une interface publique</strong>. Ils sont provisionnés ou réinitialisés par l’administration du refuge via les outils opérateur sécurisés qui enregistrent uniquement des empreintes PBKDF2-HMAC-SHA256.
               </p>
             </div>
 
@@ -107,14 +107,10 @@ export default function EquipePersonnelPage() {
             </div>
 
             <div className="p-4 bg-[#FFF8F5] rounded-2xl border border-brand-stone/60 space-y-2">
-              <h3 className="font-bold text-brand-dark text-sm">3. Comptes de démonstration pré-configurés</h3>
+              <h3 className="font-bold text-brand-dark text-sm">3. Aucun identifiant par défaut publié</h3>
               <p className="text-xs text-brand-dark/80">
-                La base de données MySQL du projet intègre les comptes de test suivants :
+                Aucun mot de passe en clair n’est stocké ni affiché dans l’application. Les comptes existants sont récupérés par une réinitialisation opérateur contrôlée, avec un mot de passe d’au moins 12 caractères, et les sessions actives sont révoquées lors de chaque réinitialisation.
               </p>
-              <ul className="text-xs font-mono space-y-1.5 bg-white p-3.5 rounded-xl border border-brand-stone/60 text-brand-dark">
-                <li>• <strong>admin</strong> / mot de passe : <code className="bg-brand-surface px-1.5 py-0.5 rounded text-brand-burnt">personnel123</code></li>
-                <li>• <strong>soignant</strong> / mot de passe : <code className="bg-brand-surface px-1.5 py-0.5 rounded text-brand-burnt">personnel123</code></li>
-              </ul>
             </div>
 
             <div className="p-4 bg-blue-50/80 text-blue-950 rounded-2xl border border-blue-200 text-xs flex items-start gap-3">

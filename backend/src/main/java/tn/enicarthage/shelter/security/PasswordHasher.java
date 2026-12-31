@@ -54,14 +54,16 @@ public final class PasswordHasher {
 
     public static boolean verify(char[] password, String algorithm, int iterations,
             byte[] salt, byte[] expectedHash) {
-        if (password == null || salt == null || expectedHash == null) {
+        if (password == null || algorithm == null || salt == null || expectedHash == null) {
             return false;
         }
-        String algo = algorithm == null || algorithm.isBlank() ? ALGORITHM : algorithm;
-        if (!ALGORITHM.equals(algo) || iterations <= 0) {
+        if (!ALGORITHM.equals(algorithm)
+                || iterations < MIN_ITERATIONS
+                || salt.length != SALT_BYTES
+                || expectedHash.length != KEY_BYTES) {
             return false;
         }
-        byte[] derived = derive(password, salt, iterations, expectedHash.length);
+        byte[] derived = derive(password, salt, iterations, KEY_BYTES);
         return constantTimeEquals(derived, expectedHash);
     }
 
