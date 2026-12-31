@@ -64,6 +64,17 @@ public class PersonnelSessionDAO {
         }
     }
 
+    public int revokeAllForPersonnel(Connection connection, int personnelId)
+            throws SQLException {
+        String sql = "UPDATE personnel_session SET revoked_at = UTC_TIMESTAMP() "
+                + "WHERE personnel_id = ? AND revoked_at IS NULL";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, personnelId);
+            return statement.executeUpdate();
+        }
+    }
+
     public int deleteExpiredOrRevoked() {
         String sql = "DELETE FROM personnel_session "
                 + "WHERE expires_at <= UTC_TIMESTAMP() OR revoked_at IS NOT NULL";

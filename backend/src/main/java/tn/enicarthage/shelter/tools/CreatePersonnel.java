@@ -11,14 +11,13 @@ import tn.enicarthage.shelter.config.DatabaseConnection;
 import tn.enicarthage.shelter.dao.PersonnelDAO;
 import tn.enicarthage.shelter.model.Personnel;
 import tn.enicarthage.shelter.security.PasswordHasher;
+import tn.enicarthage.shelter.security.PasswordPolicy;
 
 /**
  * Safe CLI account provisioning. Passwords are hashed before insertion and are
  * never printed. The target database must be selected explicitly.
  */
 public final class CreatePersonnel {
-
-    private static final int MIN_PASSWORD_LENGTH = 12;
 
     private CreatePersonnel() {
     }
@@ -42,7 +41,7 @@ public final class CreatePersonnel {
             username = console.readLine("Nom d'utilisateur : ");
             email = console.readLine("Email : ");
             password = console.readPassword("Mot de passe (minimum %d caracteres) : ",
-                    MIN_PASSWORD_LENGTH);
+                    PasswordPolicy.MIN_LENGTH);
             char[] confirmation = console.readPassword("Confirmer le mot de passe : ");
             if (password == null || confirmation == null
                     || !Arrays.equals(password, confirmation)) {
@@ -80,9 +79,9 @@ public final class CreatePersonnel {
                 System.err.println("L'email est invalide.");
                 return;
             }
-            if (password == null || password.length < MIN_PASSWORD_LENGTH) {
+            if (!PasswordPolicy.isAcceptable(password)) {
                 System.err.println("Le mot de passe doit contenir au moins "
-                        + MIN_PASSWORD_LENGTH + " caracteres.");
+                        + PasswordPolicy.MIN_LENGTH + " caracteres.");
                 return;
             }
 

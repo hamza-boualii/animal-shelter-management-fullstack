@@ -73,6 +73,21 @@ public class PasswordHasherTest {
     }
 
     @Test
+    void missingOrIncompleteStoredCredentialIsRejected() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(password, 1_000);
+
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                null, hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
+                hash.salt(), null));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm(), 0,
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "legacy-plaintext", hash.iterations(),
+                hash.salt(), hash.hash()));
+    }
+
+    @Test
     void constantTimeComparisonBehavesLikeEquality() {
         assertTrue(PasswordHasher.constantTimeEquals(
                 new byte[] {1, 2, 3}, new byte[] {1, 2, 3}));
