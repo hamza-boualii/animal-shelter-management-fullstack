@@ -57,10 +57,13 @@ public final class PasswordHasher {
         if (password == null || algorithm == null || salt == null || expectedHash == null) {
             return false;
         }
-        if (!ALGORITHM.equals(algorithm) || iterations <= 0) {
+        if (!ALGORITHM.equals(algorithm)
+                || iterations < MIN_ITERATIONS
+                || salt.length != SALT_BYTES
+                || expectedHash.length != KEY_BYTES) {
             return false;
         }
-        byte[] derived = derive(password, salt, iterations, expectedHash.length);
+        byte[] derived = derive(password, salt, iterations, KEY_BYTES);
         return constantTimeEquals(derived, expectedHash);
     }
 

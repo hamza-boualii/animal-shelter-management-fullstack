@@ -45,7 +45,7 @@ public class PersonnelAuthConcurrencyTest {
 
         try {
             fixture.account.setPassword(PasswordHasher.hash(
-                    OLD_PASSWORD.toCharArray(), 1_000));
+                    OLD_PASSWORD.toCharArray(), PasswordHasher.MIN_ITERATIONS));
             Future<PersonnelLoginResponse> loginFuture = executor.submit(
                     () -> service.authenticate(login(OLD_PASSWORD)));
             assertTrue(fixture.loginGate.entered.await(5, TimeUnit.SECONDS),
@@ -81,7 +81,7 @@ public class PersonnelAuthConcurrencyTest {
 
         try {
             fixture.account.setPassword(PasswordHasher.hash(
-                    OLD_PASSWORD.toCharArray(), 1_000));
+                    OLD_PASSWORD.toCharArray(), PasswordHasher.MIN_ITERATIONS));
             AtomicReference<Thread> authThread = new AtomicReference<>();
             Future<Integer> resetFuture = executor.submit(
                     () -> service.resetPasswordByUsername("agent", NEW_PASSWORD.toCharArray()));

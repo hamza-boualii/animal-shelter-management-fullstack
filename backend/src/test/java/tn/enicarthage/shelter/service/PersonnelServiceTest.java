@@ -89,7 +89,7 @@ public class PersonnelServiceTest {
         char[] password = "CorrectHorseBatteryStaple".toCharArray();
         Personnel personnel = personnelWithId(12);
         personnel.setUsername("agent");
-        applyHash(personnel, PasswordHasher.hash(password, 1_000));
+        applyHash(personnel, PasswordHasher.hash(password, PasswordHasher.MIN_ITERATIONS));
         StubPersonnelDAO personnels = new StubPersonnelDAO(personnel);
         personnels.byUsername = personnel;
         StubSessionDAO sessions = new StubSessionDAO();
@@ -107,7 +107,8 @@ public class PersonnelServiceTest {
     @Test
     void invalidPasswordIsRejected() {
         Personnel personnel = personnelWithId(12);
-        applyHash(personnel, PasswordHasher.hash("CorrectHorseBatteryStaple".toCharArray(), 1_000));
+        applyHash(personnel, PasswordHasher.hash(
+                "CorrectHorseBatteryStaple".toCharArray(), PasswordHasher.MIN_ITERATIONS));
         StubPersonnelDAO personnels = new StubPersonnelDAO(personnel);
         personnels.byUsername = personnel;
         PersonnelService service = new PersonnelService(personnels, new StubSessionDAO(),
@@ -135,12 +136,38 @@ public class PersonnelServiceTest {
     }
 
     @Test
+    void malformedOrWeakStoredCredentialsAreRejectedAsAuthenticationFailure() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        Personnel personnel = personnelWithId(12);
+        personnel.setUsername("agent");
+        StubPersonnelDAO personnels = new StubPersonnelDAO(personnel);
+        personnels.byUsername = personnel;
+        PersonnelService service = new PersonnelService(personnels, new StubSessionDAO(),
+                () -> new FakeConnection().proxy());
+
+        applyHash(personnel, PasswordHasher.hash(password, PasswordHasher.MIN_ITERATIONS));
+        personnel.setMotDePasseIterations(PasswordHasher.MIN_ITERATIONS - 1);
+        assertThrows(SecurityException.class,
+                () -> service.authenticate(login("agent", password)));
+
+        applyHash(personnel, PasswordHasher.hash(password, PasswordHasher.MIN_ITERATIONS));
+        personnel.setMotDePasseSalt(new byte[0]);
+        assertThrows(SecurityException.class,
+                () -> service.authenticate(login("agent", password)));
+
+        applyHash(personnel, PasswordHasher.hash(password, PasswordHasher.MIN_ITERATIONS));
+        personnel.setMotDePasseHash(new byte[0]);
+        assertThrows(SecurityException.class,
+                () -> service.authenticate(login("agent", password)));
+    }
+
+    @Test
     void passwordResetPreservesIdUpdatesHashAndRevokesExistingSessions() {
         char[] oldPassword = "OldPasswordValue123".toCharArray();
         char[] newPassword = "NewPasswordValue456".toCharArray();
         Personnel account = personnelWithId(7);
         account.setUsername("agent");
-        applyHash(account, PasswordHasher.hash(oldPassword, 1_000));
+        applyHash(account, PasswordHasher.hash(oldPassword, PasswordHasher.MIN_ITERATIONS));
         byte[] oldSalt = account.getMotDePasseSalt().clone();
 
         StubPersonnelDAO personnels = new StubPersonnelDAO(account);
