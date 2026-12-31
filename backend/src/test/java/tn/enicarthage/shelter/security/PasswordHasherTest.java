@@ -77,13 +77,34 @@ public class PasswordHasherTest {
         char[] password = "CorrectHorseBatteryStaple".toCharArray();
         PasswordHasher.PasswordHash hash = PasswordHasher.hash(password, 1_000);
 
+        assertFalse(PasswordHasher.verify(password, null, hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "   ", hash.iterations(),
+                hash.salt(), hash.hash()));
         assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
                 null, hash.hash()));
         assertFalse(PasswordHasher.verify(password, hash.algorithm(), hash.iterations(),
                 hash.salt(), null));
         assertFalse(PasswordHasher.verify(password, hash.algorithm(), 0,
                 hash.salt(), hash.hash()));
+    }
+
+    @Test
+    void algorithmNameMustMatchExactly() {
+        char[] password = "CorrectHorseBatteryStaple".toCharArray();
+        PasswordHasher.PasswordHash hash = PasswordHasher.hash(password, 1_000);
+
+        assertFalse(PasswordHasher.verify(password, "pbkdf2withhmacsha256", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "PBKDF2WITHHMACSHA256", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, "PBKDF2WithHmacSHA1", hash.iterations(),
+                hash.salt(), hash.hash()));
         assertFalse(PasswordHasher.verify(password, "legacy-plaintext", hash.iterations(),
+                hash.salt(), hash.hash()));
+        assertFalse(PasswordHasher.verify(password, hash.algorithm() + " ", hash.iterations(),
                 hash.salt(), hash.hash()));
     }
 

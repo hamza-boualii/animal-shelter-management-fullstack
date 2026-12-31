@@ -21,6 +21,8 @@ public class PersonnelService {
 
     private static final String AUTH_ERROR = "Nom d'utilisateur ou mot de passe incorrect.";
     private static final String SESSION_ERROR = "Authentification requise.";
+    private static final String AUTH_UNAVAILABLE =
+            "Service d'authentification du personnel temporairement indisponible.";
     private static final String RESET_UNAVAILABLE =
             "Reinitialisation du mot de passe personnel temporairement indisponible.";
 
@@ -48,39 +50,70 @@ public class PersonnelService {
         ValidationUtil.requireText(request.getMotDePasse(), "Le mot de passe est obligatoire.");
 
         char[] password = request.getMotDePasse().toCharArray();
+        Connection connection = null;
+        boolean originalAutoCommit = true;
         try {
-            Personnel personnel = personnelDAO.findByUsername(request.getIdentifiant());
-            if (personnel == null) {
-                PasswordHasher.consume(password);
-                throw new SecurityException(AUTH_ERROR);
+            connection = connectionFactory.getConnection();
+            originalAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+
+            try {
+                // Lock the credential row for the whole verification and session
+                // issuance so a concurrent password reset is serialized with login.
+                Personnel personnel = personnelDAO.findByLoginForUpdate(
+                        connection, request.getIdentifiant());
+                if (personnel == null) {
+                    PasswordHasher.consume(password);
+                    throw new SecurityException(AUTH_ERROR);
+                }
+
+                boolean valide = PasswordHasher.verify(
+                        password,
+                        personnel.getMotDePasseAlgo(),
+                        personnel.getMotDePasseIterations(),
+                        personnel.getMotDePasseSalt(),
+                        personnel.getMotDePasseHash()
+                );
+                if (!valide) {
+                    throw new SecurityException(AUTH_ERROR);
+                }
+
+                sessionDAO.deleteExpiredOrRevoked(connection);
+
+                String token = SessionTokens.generate();
+                sessionDAO.create(connection, personnel.getId(), SessionTokens.hash(token));
+                connection.commit();
+
+                return new PersonnelLoginResponse(
+                        personnel.getId(),
+                        "PERSONNEL",
+                        personnel.getUsername(),
+                        personnel.getEmail(),
+                        null,
+                        token,
+                        SessionTokens.expiryFrom(Instant.now()).toString()
+                );
+            } catch (SecurityException e) {
+                rollbackQuietly(connection);
+                throw e;
+            } catch (SQLException | RuntimeException e) {
+                rollbackQuietly(connection);
+                throw new IllegalStateException(AUTH_UNAVAILABLE, e);
+            } finally {
+                try {
+                    connection.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {
+                }
             }
-
-            boolean valide = PasswordHasher.verify(
-                    password,
-                    personnel.getMotDePasseAlgo(),
-                    personnel.getMotDePasseIterations(),
-                    personnel.getMotDePasseSalt(),
-                    personnel.getMotDePasseHash()
-            );
-            if (!valide) {
-                throw new SecurityException(AUTH_ERROR);
-            }
-
-            sessionDAO.deleteExpiredOrRevoked();
-
-            String token = SessionTokens.generate();
-            sessionDAO.create(personnel.getId(), SessionTokens.hash(token));
-
-            return new PersonnelLoginResponse(
-                    personnel.getId(),
-                    "PERSONNEL",
-                    personnel.getUsername(),
-                    personnel.getEmail(),
-                    null,
-                    token,
-                    SessionTokens.expiryFrom(Instant.now()).toString()
-            );
+        } catch (SQLException e) {
+            throw new IllegalStateException(AUTH_UNAVAILABLE, e);
         } finally {
+            if (connection != null) {
+                try {
+                    connection.close();
+                } catch (SQLException ignored) {
+                }
+            }
             java.util.Arrays.fill(password, '\0');
         }
     }
@@ -130,10 +163,7 @@ public class PersonnelService {
                 connection.commit();
                 return personnel.getId();
             } catch (RuntimeException | SQLException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException ignored) {
-                }
+                rollbackQuietly(connection);
                 if (e instanceof IllegalArgumentException) {
                     throw (IllegalArgumentException) e;
                 }
@@ -190,6 +220,13 @@ public class PersonnelService {
                 personnel.getEmail(),
                 null
         );
+    }
+
+    private static void rollbackQuietly(Connection connection) {
+        try {
+            connection.rollback();
+        } catch (SQLException ignored) {
+        }
     }
 
     @FunctionalInterface

@@ -98,6 +98,21 @@ public class PersonnelDAO {
         }
     }
 
+    public Personnel findByLoginForUpdate(Connection connection, String identifier)
+            throws SQLException {
+        String sql = "SELECT " + PERSONNEL_COLUMNS
+                + " FROM personnel WHERE username = ? OR email = ? FOR UPDATE";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, identifier);
+            statement.setString(2, identifier);
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? mapper(result) : null;
+            }
+        }
+    }
+
     public Personnel findByEmailForUpdate(Connection connection, String email)
             throws SQLException {
         String sql = "SELECT " + PERSONNEL_COLUMNS

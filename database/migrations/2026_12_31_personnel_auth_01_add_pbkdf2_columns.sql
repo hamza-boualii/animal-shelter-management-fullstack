@@ -1,5 +1,4 @@
 -- Personnel authentication migration - step 1: additive, ID-preserving schema.
--- Target database: shelter (override USE only for an isolated test database).
 --
 -- This migration is intentionally additive and repeatable:
 --   * existing rows, ids, foreign keys and the legacy mot_de_passe column stay intact;
@@ -8,13 +7,39 @@
 --
 -- Do NOT drop the legacy column here. Run step 3 only after every account has
 -- been reset through ResetPersonnelPassword and a verified backup exists.
-USE shelter;
+--
+-- Confirm the target database before execution:
+--   * select the intended database in the client session before sourcing this file;
+--   * set @expected_database and @confirmed_database to the same exact name.
+-- The script refuses to continue unless the session database matches and the
+-- confirmation is exact. Do not run clients with force/continue-on-error.
+
+SET @expected_database = 'shelter';
+SET @confirmed_database = '';
+SET @target_confirmed = (
+    @expected_database IS NOT NULL
+    AND @confirmed_database IS NOT NULL
+    AND DATABASE() IS NOT NULL
+    AND CAST(@expected_database AS BINARY) = CAST(@confirmed_database AS BINARY)
+    AND CAST(DATABASE() AS BINARY) = CAST(@expected_database AS BINARY)
+);
+SET @target_guard_sql = IF(@target_confirmed,
+    'SELECT ''Cible confirmee'' AS target_check',
+    'CALL __RAFIQ_REFUSED_UNCONFIRMED_DATABASE_TARGET__()');
+PREPARE rafiq_target_guard FROM @target_guard_sql;
+EXECUTE rafiq_target_guard;
+DEALLOCATE PREPARE rafiq_target_guard;
 
 DROP PROCEDURE IF EXISTS migrate_personnel_auth_columns;
 
 DELIMITER //
 CREATE PROCEDURE migrate_personnel_auth_columns()
 BEGIN
+    IF @target_confirmed IS NULL OR @target_confirmed <> 1 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Refus: base cible non confirmee.';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE()

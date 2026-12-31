@@ -10,12 +10,27 @@ the legacy plaintext column. Legacy passwords are not reused or converted
 silently; each existing account receives a new operator-chosen password through
 the CLI.
 
+## Database targeting safeguard
+
+The SQL scripts no longer rely on an embedded `USE shelter`. Before sourcing any
+script:
+
+1. Select the intended database in the MySQL client session, for example with
+   `mysql --host=<host> --user=<user> --password --database=<target>`.
+2. In the script header, set `@expected_database` and `@confirmed_database` to
+   the same exact target database name.
+3. Do not use a client option that continues after errors (`--force`).
+
+Each script refuses to run unless `DATABASE()` and both variables match exactly.
+A refusal reports `__RAFIQ_REFUSED_UNCONFIRMED_DATABASE_TARGET__` and performs no
+migration work. Repeat the target confirmation before every script.
+
 ## Order of operations
 
 1. **Back up and verify restore capability** for the target database with
    `mysqldump` (or an equivalent managed backup). Confirm the backup can be
    restored in an isolated environment before continuing. Store it securely;
-   it contains the legacy column until step 5 is complete.
+   it contains the legacy column until step 7 is complete.
 
 2. **Inspect read-only**:
 
@@ -33,11 +48,25 @@ the CLI.
    legacy column untouched, and creates `personnel_session` if absent. It is
    safe for legacy and partially migrated schemas.
 
-4. **Reset each existing personnel account with a new strong password** using
-   the operator CLI. The password must contain at least 12 characters. The CLI
-   hashes with the existing PBKDF2 implementation, updates the existing row by
-   id, and revokes all active sessions for that account in the same transaction.
-   It never prints the password, hash, or salt.
+4. **Build the backend from the current source before using the reset CLI**:
+
+   From the repository root:
+
+   ```bat
+   mvn -f backend\pom.xml -q -DskipTests clean package
+   ```
+
+   The reset command below uses `backend\target\shelter-1.0-SNAPSHOT.jar`.
+   Always rebuild it from the current checkout before the first reset; a JAR
+   from an older checkout may not contain the current recovery tool.
+
+5. **Reset each existing personnel account with a new strong password** using
+   the freshly built operator CLI. The password must contain at least 12
+   characters. The CLI hashes with the existing PBKDF2 implementation, updates
+   the existing row by id, and revokes all active sessions for that account in
+   the same transaction. It never prints the password, hash, or salt, clears
+   password buffers on exit, and returns a non-zero process exit code on every
+   failure.
 
    From the repository root (set `SHELTER_DB_HOST`, `SHELTER_DB_PORT`,
    `SHELTER_DB_USER`, and `SHELTER_DB_PASSWORD` if they differ from the local
@@ -54,28 +83,40 @@ the CLI.
    password on stdin through the operator's secret channel; never put it in
    command-line arguments or logs.
 
-   Repeat for every existing account. Give each user their new credential
-   through a secure channel and require a normal rotation if policy demands it.
+   Repeat for every existing account. Check the process exit code after every
+   invocation and stop on any non-zero result. Give each user their new
+   credential through a secure channel and require a normal rotation if policy
+   demands it.
 
-5. **Verify readiness read-only**:
+6. **Verify readiness read-only**:
 
    `database/migrations/2026_12_31_personnel_auth_02_verify_credentials.sql`
 
    Continue only when `accounts_requiring_reset = 0` and the session table is
-   present. This script returns aggregate counts only.
+   present. This script returns aggregate counts only. Its readiness predicate
+   explicitly rejects every `NULL` PBKDF2 field and compares the algorithm name
+   byte-for-byte so it matches Java's exact algorithm check.
 
-6. **Finalize only after verification**: edit the two flags at the top of
+7. **Finalize only during a maintenance window**: stop the backend, reset CLI,
+   frontend, scripts, and every other application writer. Then edit
+   `database/migrations/2026_12_31_personnel_auth_03_drop_legacy_password.sql`:
+
+   - confirm the target database in its header;
+   - set `@backup_verified`, `@maintenance_window_confirmed`, and
+     `@confirm_drop_legacy_password` to `1` only after the verified backup
+     exists, writers are stopped, and step 6 succeeded.
 
    `database/migrations/2026_12_31_personnel_auth_03_drop_legacy_password.sql`
 
-   from `0` to `1` only after the verified backup exists and step 5 succeeded.
-   The script refuses to proceed otherwise, refuses if any account lacks a
-   valid PBKDF2 credential, then tightens the PBKDF2 columns to `NOT NULL` and
-   drops only the legacy `mot_de_passe` column. It is repeatable if the legacy
-   column is already absent.
+   The script refuses to proceed unless all confirmations pass and every
+   personnel account has valid non-null PBKDF2 credentials with an exact
+   algorithm match. It then tightens the PBKDF2 columns to `NOT NULL` and drops
+   only the legacy `mot_de_passe` column when present. If the legacy column is
+   already absent, it still verifies credential readiness before reporting
+   success. Restart applications only after the script completes successfully.
 
-7. Rebuild the backend JAR from current source (or use `start-rafiq.bat`, which
-   now builds before starting) and verify personnel login plus session behavior.
+8. Relaunch with `start-rafiq.bat` (which rebuilds the backend from current
+   source before startup) and verify personnel login plus session behavior.
    New accounts can be provisioned with `CreatePersonnel` after the legacy
    column is removed.
 
@@ -85,4 +126,8 @@ the CLI.
 - Personnel ids and relationships are preserved.
 - Plaintext password authentication is never used as a fallback.
 - A password reset updates only the selected account and revokes its sessions.
+- Login and password reset serialize on the account credential row, so an
+  in-flight old-password login cannot create a session after reset.
+- Cleanup cannot drop the legacy column until every account has non-null,
+  exactly matching PBKDF2 credentials, and writers are stopped.
 - The destructive legacy-column drop is explicitly gated and documented last.

@@ -110,7 +110,8 @@ public class PersonnelServiceTest {
         applyHash(personnel, PasswordHasher.hash("CorrectHorseBatteryStaple".toCharArray(), 1_000));
         StubPersonnelDAO personnels = new StubPersonnelDAO(personnel);
         personnels.byUsername = personnel;
-        PersonnelService service = new PersonnelService(personnels, new StubSessionDAO());
+        PersonnelService service = new PersonnelService(personnels, new StubSessionDAO(),
+                () -> new FakeConnection().proxy());
 
         assertThrows(SecurityException.class,
                 () -> service.authenticate(login("agent", "WrongPasswordValue".toCharArray())));
@@ -126,7 +127,8 @@ public class PersonnelServiceTest {
         legacy.setMotDePasseHash(null);
         StubPersonnelDAO personnels = new StubPersonnelDAO(legacy);
         personnels.byUsername = legacy;
-        PersonnelService service = new PersonnelService(personnels, new StubSessionDAO());
+        PersonnelService service = new PersonnelService(personnels, new StubSessionDAO(),
+                () -> new FakeConnection().proxy());
 
         assertThrows(SecurityException.class,
                 () -> service.authenticate(login("agent", "PlaintextLegacy".toCharArray())));
@@ -276,6 +278,11 @@ public class PersonnelServiceTest {
         }
 
         @Override
+        public void create(Connection connection, int personnelId, String tokenHash) {
+            this.lastCreatedHash = tokenHash;
+        }
+
+        @Override
         public PersonnelSession findValidByTokenHash(String tokenHash) {
             this.lastHash = tokenHash;
             this.calls++;
@@ -295,6 +302,11 @@ public class PersonnelServiceTest {
 
         @Override
         public int deleteExpiredOrRevoked() {
+            return 0;
+        }
+
+        @Override
+        public int deleteExpiredOrRevoked(Connection connection) {
             return 0;
         }
     }
@@ -317,6 +329,11 @@ public class PersonnelServiceTest {
 
         @Override
         public Personnel findByUsername(String username) {
+            return byUsername;
+        }
+
+        @Override
+        public Personnel findByLoginForUpdate(Connection connection, String identifier) {
             return byUsername;
         }
 
